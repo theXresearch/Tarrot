@@ -101,8 +101,15 @@ label.tg input{width:22px;height:22px}
 <p class="small" style="text-align:center">두 폰 모두 이 앱을 열어 둔 상태에서 전송 · 파일은 서버를 거치지 않고 폰끼리 직접 전송</p>
 </main>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script>
+window.onerror=(m)=>{const e=document.getElementById('stt');if(e){document.getElementById('st').classList.remove('hide');e.textContent='오류: '+m}};
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js',{scope:'./'}).catch(()=>{});
+function loadJS(urls){return new Promise((ok,no)=>{const t=i=>{if(i>=urls.length)return no();const sc=document.createElement('script');sc.src=urls[i];sc.onload=ok;sc.onerror=()=>{sc.remove();t(i+1)};document.head.append(sc)};t(0)})}
+window.libs=Promise.all([
+ loadJS(['https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js','https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js']),
+ loadJS(['https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js','https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js']).catch(()=>{})
+]);
+</script>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -144,10 +151,23 @@ async function writeToDir(f){
 }
 
 /* ---------- 연결 ---------- */
-function makeRoom(){
+let tmo;
+function waitMsg(){clearTimeout(tmo);tmo=setTimeout(()=>{if(!conn||!conn.open){if($('room').classList.contains('hide'))status('연결 서버 응답이 없습니다 — 와이파이/데이터 확인 후 다시 눌러 주세요');$('mk').disabled=false}},15000)}
+async function ready(){
+  if(typeof Peer!=='undefined')return true;
+  status('준비 중…');
+  try{await window.libs}catch(e){}
+  if(typeof Peer==='undefined'){status('구성 요소를 못 불러왔습니다 — 새로고침 해 주세요');return false}
+  return true;
+}
+async function makeRoom(){
+  $('mk').disabled=true;status('방 만드는 중…');
+  if(!await ready()){$('mk').disabled=false;return}
+  waitMsg();
+  if(peer)try{peer.destroy()}catch(e){}
   const code=ls.get('xs-mycode')||String(Math.floor(1000+Math.random()*9000));
   peer=new Peer(PFX+code);
-  peer.on('open',()=>{
+  peer.on('open',()=>{clearTimeout(tmo);
     ls.set('xs-mycode',code);
     $('start').classList.add('hide');$('room').classList.remove('hide');
     $('codev').textContent=code;status('상대 폰 기다리는 중…');
@@ -158,14 +178,16 @@ function makeRoom(){
   peer.on('disconnected',()=>{try{peer.reconnect()}catch(e){}});
   peer.on('error',e=>{
     if(e.type==='unavailable-id'){peer.destroy();ls.set('xs-mycode','');makeRoom()}
-    else status('오류: '+e.type);
+    else{status('오류: '+e.type+' — 다시 눌러 주세요');$('mk').disabled=false}
   });
 }
 
-function join(code){
+async function join(code){
   code=(code||'').replace(/\D/g,'');
   if(code.length!==4)return;
   status('연결 중…');
+  if(!await ready())return;
+  waitMsg();
   if(peer)try{peer.destroy()}catch(e){}
   peer=new Peer();
   peer.on('open',()=>setup(peer.connect(PFX+code,{serialization:'raw',reliable:true}),code));
@@ -175,6 +197,7 @@ function join(code){
 function setup(c,code){
   conn=c;
   c.on('open',()=>{
+    clearTimeout(tmo);
     if(code)ls.set('xs-last',code);
     try{c.dataChannel.binaryType='arraybuffer'}catch(e){}
     $('start').classList.add('hide');$('room').classList.add('hide');
