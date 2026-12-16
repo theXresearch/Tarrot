@@ -116,6 +116,11 @@ window.libs=Promise.all([
 const $=id=>document.getElementById(id);
 const PFX='thexresearch-xshare-';
 const CH=64*1024;
+const OPT={config:{iceServers:[
+ {urls:['stun:stun.l.google.com:19302','stun:stun1.l.google.com:19302','stun:stun.cloudflare.com:3478']},
+ {urls:['turn:eu-0.turn.peerjs.com:3478','turn:us-0.turn.peerjs.com:3478'],username:'peerjs',credential:'peerjsp'},
+ {urls:['turn:openrelay.metered.ca:80','turn:openrelay.metered.ca:443','turns:openrelay.metered.ca:443?transport=tcp'],username:'openrelayproject',credential:'openrelayproject'}
+]}};
 let peer,conn,inc=null,dir=null;
 const queue=[],got=[];let sending=false;
 const ls={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
@@ -153,7 +158,7 @@ async function writeToDir(f){
 
 /* ---------- 연결 ---------- */
 let tmo;
-function waitMsg(){clearTimeout(tmo);tmo=setTimeout(()=>{if(!conn||!conn.open){if($('room').classList.contains('hide'))status('연결 서버 응답이 없습니다 — 와이파이/데이터 확인 후 다시 눌러 주세요');$('mk').disabled=false}},15000)}
+function waitMsg(){clearTimeout(tmo);tmo=setTimeout(()=>{if(!conn||!conn.open){if(!peer||!peer.open)status('연결 서버에 접속 못 함 — 인터넷 확인 후 다시 시도');else if(conn)status('폰끼리 직접 연결 실패 — 두 폰을 같은 와이파이에 연결하고 다시 시도');else if($('room').classList.contains('hide'))status('상대 폰 응답 없음 — 상대 폰 화면을 켜 두고 다시 시도');$('mk').disabled=false;showRe();$('start').classList.remove('hide')}},25000)}
 async function ready(){
   if(typeof Peer!=='undefined')return true;
   status('준비 중…');
@@ -167,7 +172,7 @@ async function makeRoom(){
   waitMsg();
   if(peer)try{peer.destroy()}catch(e){}
   const code=ls.get('xs-mycode')||String(Math.floor(1000+Math.random()*9000));
-  peer=new Peer(PFX+code);
+  peer=new Peer(PFX+code,OPT);
   peer.on('open',()=>{clearTimeout(tmo);
     ls.set('xs-mycode',code);
     $('start').classList.add('hide');$('room').classList.remove('hide');
@@ -190,13 +195,19 @@ async function join(code){
   if(!await ready())return;
   waitMsg();
   if(peer)try{peer.destroy()}catch(e){}
-  peer=new Peer();
-  peer.on('open',()=>setup(peer.connect(PFX+code,{serialization:'raw',reliable:true}),code));
+  peer=new Peer(OPT);
+  peer.on('open',()=>{status('상대 폰 찾는 중…');setup(peer.connect(PFX+code,{serialization:'raw',reliable:true}),code)});
   peer.on('error',e=>status(e.type==='peer-unavailable'?'그 번호의 방이 없습니다 — 상대 폰에서 앱을 열어 두세요':'오류: '+e.type));
 }
 
 function setup(c,code){
   conn=c;
+  if(!code)status('상대 폰 연결 중…');
+  let w=0;const iv=setInterval(()=>{const pc=c.peerConnection;if(pc){clearInterval(iv);
+    pc.addEventListener('iceconnectionstatechange',()=>{const st=pc.iceConnectionState;
+      if(st==='checking'&&!c.open)status('폰끼리 직접 연결 시도 중…');
+      if(st==='failed'){status('폰끼리 직접 연결 실패 — 두 폰을 같은 와이파이에 연결하고 다시 시도');showRe();$('start').classList.remove('hide');$('mk').disabled=false}
+    })}else if(++w>100)clearInterval(iv)},100);
   c.on('open',()=>{
     clearTimeout(tmo);
     if(code)ls.set('xs-last',code);
