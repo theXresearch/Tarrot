@@ -36,6 +36,7 @@ input[type=text]{caret-color:var(--ac);font-family:inherit;font-size:28px;font-w
 audio{width:100%;margin-top:6px}
 .hide{display:none!important}
 h2{font-size:18px;margin:0 0 8px}
+.mode{font-weight:700;border-radius:12px;padding:10px 12px;margin-bottom:6px}.mode.dir{background:#0f3d23;color:#7dffb0}.mode.rel{background:#3d300f;color:#ffd400}
 .small{font-size:15px;color:var(--mut)}
 .fold{font-weight:600;margin:6px 0 10px;overflow-wrap:anywhere}
 details{margin-top:10px}summary{cursor:pointer;font-weight:700;color:var(--acT);text-decoration:underline;min-height:32px}
@@ -68,6 +69,8 @@ label.tg input{width:24px;height:24px;accent-color:var(--ac)}
 <div id="st" class="status hide"><span class="dot"></span><span id="stt">대기 중</span></div>
 
 <section id="send" class="card hide">
+  <div id="mode" class="mode"></div>
+  <p class="small" id="net" style="margin:0 0 12px"></p>
   <label class="drop" for="fi"><b>파일 보내기</b><span>음악·사진·영상·문서, 여러 개 한 번에</span></label>
   <input id="fi" type="file" multiple class="hide">
   <label class="tg"><input type="checkbox" id="wl" checked> 화면 자동 꺼짐 막기 (전송 중 끊김 방지)</label>
@@ -116,7 +119,7 @@ window.libs=Promise.all([
 {
 const $=id=>document.getElementById(id);
 const RELAY='https://ppng.io/thexresearch-xshare-v1-';
-let dir=null,role=null,code='',sid='',gen=0,inN=0,outN=0,live=false,ctl=null;
+let dir=null,role=null,code='',sid='',gen=0,inN=0,outN=0,live=false,ctl=null,pc=null,dc=null,netBytes=0;
 const queue=[],got=[];let sending=false;
 const ls={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
 
@@ -143,12 +146,25 @@ if(FSA){
     try{dir=await window.showDirectoryPicker({id:'xshare',mode:'readwrite',startIn:'music'});$('foldn').textContent='📁 '+dir.name;kvSet('dir',dir)}catch(e){}
   };
 }
+async function uniqueName(name){
+  let n=name,i=1;const dot=name.lastIndexOf('.'),base=dot>0?name.slice(0,dot):name,ext=dot>0?name.slice(dot):'';
+  while(true){try{await dir.getFileHandle(n);n=`${base} (${i++})${ext}`}catch(e){return n}}
+}
 async function writeToDir(f){
-  let name=f.name,i=1;
-  const dot=name.lastIndexOf('.'),base=dot>0?name.slice(0,dot):name,ext=dot>0?name.slice(dot):'';
-  while(true){try{await dir.getFileHandle(name);name=`${base} (${i++})${ext}`}catch(e){break}}
+  const name=await uniqueName(f.name);
   const h=await dir.getFileHandle(name,{create:true});const w=await h.createWritable();await w.write(f.blob);await w.close();
   return name;
+}
+/* 받는 파일을 바로 폴더에 쓰기(지원 시) 또는 메모리에 모으기 */
+async function openSink(f){
+  if(FSA&&dir&&$('auto').checked&&await dirOK(false)){
+    try{
+      const name=await uniqueName(f.name);const h=await dir.getFileHandle(name,{create:true});const w=await h.createWritable();
+      return {write:c=>w.write(c),close:async()=>{await w.close();return {saved:name,file:await h.getFile()}},abort:async()=>{try{await w.abort()}catch(e){}try{await dir.removeEntry(name)}catch(e){}}};
+    }catch(e){}
+  }
+  const parts=[];
+  return {write:c=>{parts.push(c)},close:async()=>({parts}),abort:async()=>{parts.length=0}};
 }
 
 /* ---------- 연결 (중계 서버 경유: 어떤 와이파이/데이터에서도 동작) ---------- */
@@ -167,14 +183,21 @@ if(!('wakeLock' in navigator))$('wl').closest('label').classList.add('hide');
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){keepAwake();if(live&&queue.length)pump()}});
 document.addEventListener('click',keepAwake);
 const visible=()=>document.hidden?new Promise(r=>{const f=()=>{if(!document.hidden){document.removeEventListener('visibilitychange',f);r()}};document.addEventListener('visibilitychange',f)}):Promise.resolve();
+function mode(){
+  const d=dc&&dc.readyState==='open';
+  $('mode').textContent=d?'직접 연결 — 인터넷 데이터 사용 안 함':'중계 서버 경유 — 인터넷 데이터 사용 (파일 크기만큼)';
+  $('mode').className='mode '+(d?'dir':'rel');
+  $('net').textContent='이번 연결에서 쓴 인터넷 데이터: '+fmt(netBytes);
+}
+setInterval(()=>{if(live)mode()},1000);
 function connected(){
   live=true;
   $('start').classList.add('hide');$('room').classList.add('hide');
   $('send').classList.remove('hide');$('lists').classList.remove('hide');
-  status('연결됨 — 파일을 보내세요',true);keepAwake();
+  status('연결됨 — 파일을 보내세요',true);keepAwake();mode();
 }
 function reset(msg){
-  live=false;gen++;try{ctl&&ctl.abort()}catch(e){}
+  live=false;gen++;try{ctl&&ctl.abort()}catch(e){}closeDirect();
   $('send').classList.add('hide');$('room').classList.add('hide');$('start').classList.remove('hide');$('mk').disabled=false;
   status(msg);showRe();
 }
@@ -191,7 +214,7 @@ async function makeRoom(){
     try{
       const r=await fetch(lobby(),{cache:'no-store'});
       const m=await r.json();
-      if(m.t==='hi'&&m.sid){sid=m.sid;inN=0;outN=0;recvLoop('toh',++gen);connected();return}
+      if(m.t==='hi'&&m.sid){sid=m.sid;inN=0;outN=0;netBytes=0;const g2=++gen;recvLoop('toh',g2);connected();direct(true,g2);return}
     }catch(e){await sleep(1500)}
   }
 }
@@ -199,7 +222,7 @@ let joining='';
 async function join(c){
   c=(c||'').replace(/\D/g,'');
   if(c.length!==4||joining===c||(live&&code===c&&role==='guest'))return;
-  joining=c;gen++;const g=gen;role='guest';code=c;sid=rid();inN=0;outN=0;
+  joining=c;gen++;const g=gen;role='guest';closeDirect();code=c;sid=rid();inN=0;outN=0;
   status('상대 폰 찾는 중…');
   const end=Date.now()+25000;
   while(g===gen&&Date.now()<end){
@@ -208,7 +231,7 @@ async function join(c){
       const r=await fetch(lobby(),{method:'POST',body:JSON.stringify({t:'hi',sid}),headers:{'Content-Type':'text/plain'},signal:ac.signal});
       clearTimeout(t);if(!r.ok)throw 0;
       joining='';if(g!==gen)return;
-      ls.set('xs-last',code);recvLoop('tog',++gen);connected();return;
+      ls.set('xs-last',code);netBytes=0;const g2=++gen;recvLoop('tog',g2);connected();direct(false,g2);return;
     }catch(e){clearTimeout(t);await sleep(800)}
   }
   joining='';
@@ -218,7 +241,7 @@ function post1(url,body,prog){
   return new Promise((ok,no)=>{
     const x=new XMLHttpRequest();x.open('POST',url);
     if(prog)x.upload.onprogress=e=>{if(e.lengthComputable)prog(e.loaded/e.total)};
-    x.onload=()=>x.status<300?ok():no();x.onerror=no;x.send(body);
+    x.onload=()=>{if(x.status<300){netBytes+=(body.size??body.length??0);ok()}else no()};x.onerror=no;x.send(body);
   });
 }
 async function post(url,body,prog){
@@ -227,39 +250,94 @@ async function post(url,body,prog){
     try{return await post1(url,body,prog)}catch(e){if(!live)throw e;await sleep(Math.min(5000,1000+i*500))}
   }
 }
+/* ---------- 직접 연결 (같은 와이파이/핫스팟 안에서만, 인터넷 데이터 0) ---------- */
+function closeDirect(){try{dc&&dc.close()}catch(e){}try{pc&&pc.close()}catch(e){}dc=null;pc=null}
+const gathered=p=>new Promise(r=>{if(p.iceGatheringState==='complete')return r();const t=setTimeout(r,4000);p.addEventListener('icegatheringstatechange',()=>{if(p.iceGatheringState==='complete'){clearTimeout(t);r()}})});
+async function getSig(url,g){
+  for(let i=0;i<8&&g===gen;i++){try{const r=await fetch(url,{cache:'no-store'});if(r.ok){const t=await r.text();netBytes+=t.length;return JSON.parse(t)}}catch(e){}await sleep(1000)}
+  throw 0;
+}
+async function direct(isHost,g){
+  closeDirect();
+  if(!window.RTCPeerConnection)return;
+  try{
+    pc=new RTCPeerConnection({iceServers:[]});
+    if(isHost){wire(pc.createDataChannel('x',{ordered:true}))}else pc.ondatachannel=e=>wire(e.channel);
+    if(isHost){
+      await pc.setLocalDescription(await pc.createOffer());await gathered(pc);
+      await post(P('sig','o'),JSON.stringify(pc.localDescription));
+      await pc.setRemoteDescription(await getSig(P('sig','a'),g));
+    }else{
+      await pc.setRemoteDescription(await getSig(P('sig','o'),g));
+      await pc.setLocalDescription(await pc.createAnswer());await gathered(pc);
+      await post(P('sig','a'),JSON.stringify(pc.localDescription));
+    }
+  }catch(e){}
+}
+let rin=null;
+function wire(ch){
+  ch.binaryType='arraybuffer';ch.bufferedAmountLowThreshold=1<<20;
+  ch.onopen=()=>{dc=ch;mode()};
+  ch.onclose=()=>{if(dc===ch)dc=null;if(rin){rin.sink.abort();rin.f.el.querySelector('.m').textContent='직접 연결 끊김 — 보낸 쪽에서 다시 보냅니다';rin=null}if(live)mode()};
+  ch.onmessage=async e=>{
+    const d=e.data;
+    if(typeof d==='string'){const m=JSON.parse(d);if(m.t==='h'){const f={...m,el:addItem('rx',m.name,m.size)};rin={f,n:0,sink:await openSink(f),q:Promise.resolve()};if(!m.size)endIn()}return}
+    if(!rin)return;const r=rin,u=new Uint8Array(d);r.n+=u.byteLength;
+    r.q=r.q.then(()=>r.sink.write(u));
+    r.f.el.querySelector('i').style.width=(r.n/r.f.size*100)+'%';
+    if(r.n>=r.f.size)endIn();
+  };
+}
+async function endIn(){const r=rin;rin=null;await r.q;finish(r.f,await r.sink.close())}
+async function sendDirect(f,el,bar){
+  const ch=dc;ch.send(JSON.stringify({t:'h',name:f.name,size:f.size,mime:f.type}));
+  const CH=256*1024;
+  for(let o=0;o<f.size;o+=CH){
+    if(ch.readyState!=='open')throw 0;
+    if(ch.bufferedAmount>8*1024*1024)await new Promise(r=>{ch.onbufferedamountlow=()=>{ch.onbufferedamountlow=null;r()}});
+    ch.send(await f.slice(o,o+CH).arrayBuffer());
+    bar.style.width=Math.min(100,(o+CH)/f.size*100)+'%';
+  }
+  while(ch.bufferedAmount>0){if(ch.readyState!=='open')throw 0;await sleep(50)}
+}
+
 /* ---------- 받기 ---------- */
 async function recvLoop(d,g){
   let f=null;
   while(g===gen){
+    let sink=null;
     try{
       ctl=new AbortController();
       const r=await fetch(P(d,inN),{cache:'no-store',signal:ctl.signal});
       if(!r.ok)throw 0;
-      const rd=r.body.getReader();let buf=new Uint8Array(0),hl=-1,parts=[],n=0;
+      const rd=r.body.getReader();let buf=new Uint8Array(0),hl=-1,n=0;
       while(true){
         const {done,value}=await rd.read();if(done)break;
+        netBytes+=value.byteLength;
         if(hl<0){
           const t=new Uint8Array(buf.length+value.length);t.set(buf);t.set(value,buf.length);buf=t;
           if(buf.length<4)continue;
           const L=new DataView(buf.buffer).getUint32(0);if(buf.length<4+L)continue;
           const m=JSON.parse(new TextDecoder().decode(buf.slice(4,4+L)));hl=L;
           if(!f||f.name!==m.name||f.size!==m.size){f={...m,el:addItem('rx',m.name,m.size)}}
-          const rest=buf.slice(4+L);if(rest.length){parts.push(rest);n+=rest.length}
-        }else{parts.push(value);n+=value.byteLength}
+          sink=await openSink(f);
+          const rest=buf.slice(4+L);if(rest.length){await sink.write(rest);n+=rest.length}
+        }else{await sink.write(value);n+=value.byteLength}
         f.el.querySelector('i').style.width=(n/f.size*100)+'%';
       }
       if(hl<0||n<f.size)throw 0;
-      inN++;f.parts=parts;finish(f);f=null;
-    }catch(e){if(g!==gen)return;await sleep(1500);await visible()}
+      inN++;finish(f,await sink.close());f=null;
+    }catch(e){if(sink)await sink.abort();if(g!==gen)return;await sleep(1500);await visible()}
   }
 }
 
-async function finish(f){
-  f.blob=new Blob(f.parts,{type:f.mime||'application/octet-stream'});f.parts=null;
+async function finish(f,res){
+  f.blob=res.file||new Blob(res.parts,{type:f.mime||'application/octet-stream'});
   f.url=URL.createObjectURL(f.blob);got.push(f);
   const el=f.el,m=el.querySelector('.m');
   el.querySelector('.bar').remove();
-  m.textContent=fmt(f.size)+' · 받기 완료';
+  m.textContent=res.saved?`${fmt(f.size)} · 📁 ${dir.name}/${res.saved} 저장됨`:fmt(f.size)+' · 받기 완료';
+  f.saved=!!res.saved;
   let h='';
   if((f.mime||'').startsWith('audio')||/\.(mp3|m4a|aac|wav|flac|ogg)$/i.test(f.name))h+=`<audio controls preload="none" src="${f.url}"></audio>`;
   h+='<div class="row" style="margin-top:8px">';
@@ -270,7 +348,7 @@ async function finish(f){
   el.querySelector('[data-a=dir]')?.addEventListener('click',()=>saveDir(f,true));
   el.querySelector('[data-a=share]')?.addEventListener('click',()=>shareSave(f));
   $('allrow').hidden=got.length<2;
-  if(FSA&&dir&&$('auto').checked)saveDir(f,false);
+  if(FSA&&dir&&$('auto').checked&&!f.saved)saveDir(f,false);
 }
 
 async function saveDir(f,ask){
@@ -306,12 +384,19 @@ async function pump(){
   while(queue.length&&live){
     const f=queue.shift();const el=addItem('tx',f.name,f.size);const bar=el.querySelector('i');
     try{
-      el.querySelector('.m').textContent=fmt(f.size)+' · 상대 폰 대기 중…';
-      const hj=new TextEncoder().encode(JSON.stringify({name:f.name,size:f.size,mime:f.type}));
-      const hl=new Uint8Array(4);new DataView(hl.buffer).setUint32(0,hj.length);
-      const body=new Blob([hl,hj,f],{type:'application/octet-stream'});
-      await post(P(d,outN),body,x=>{bar.style.width=(x*100)+'%';el.querySelector('.m').textContent=fmt(f.size)+' · 보내는 중…'});
-      outN++;
+      let ok=false;
+      if(dc&&dc.readyState==='open'){
+        el.querySelector('.m').textContent=fmt(f.size)+' · 직접 보내는 중…';
+        try{await sendDirect(f,el,bar);ok=true}catch(e){bar.style.width='0'}
+      }
+      if(!ok){
+        el.querySelector('.m').textContent=fmt(f.size)+' · 상대 폰 대기 중…';
+        const hj=new TextEncoder().encode(JSON.stringify({name:f.name,size:f.size,mime:f.type}));
+        const hl=new Uint8Array(4);new DataView(hl.buffer).setUint32(0,hj.length);
+        const body=new Blob([hl,hj,f],{type:'application/octet-stream'});
+        await post(P(d,outN),body,x=>{bar.style.width=(x*100)+'%';el.querySelector('.m').textContent=fmt(f.size)+' · 중계 서버로 보내는 중…'});
+        outN++;
+      }
       el.querySelector('.bar').remove();el.querySelector('.m').textContent=fmt(f.size)+' · 보내기 완료';
     }catch(e){el.querySelector('.m').textContent=fmt(f.size)+' · 보내기 실패 — 다시 연결 후 재전송';reset('연결 끊김 — 다시 연결하세요');break}
   }
