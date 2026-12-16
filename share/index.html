@@ -70,6 +70,8 @@ label.tg input{width:24px;height:24px;accent-color:var(--ac)}
 <section id="send" class="card hide">
   <label class="drop" for="fi"><b>파일 보내기</b><span>음악·사진·영상·문서, 여러 개 한 번에</span></label>
   <input id="fi" type="file" multiple class="hide">
+  <label class="tg"><input type="checkbox" id="wl" checked> 화면 자동 꺼짐 막기 (전송 중 끊김 방지)</label>
+  <p class="small" id="wlmsg" style="margin:0">전원 버튼으로 화면을 끄면 폰이 앱을 멈춥니다. 화면을 다시 켜면 이어서 전송됩니다.</p>
 </section>
 
 <section id="savebox" class="card">
@@ -154,11 +156,22 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const rid=()=>Math.random().toString(36).slice(2,10);
 const lobby=()=>RELAY+code+'-lobby';
 const P=(d,n)=>`${RELAY}${code}-${sid}-${d}-${n}`;
+let wlock=null;
+async function keepAwake(){
+  if(!$('wl').checked||!live||document.hidden)return;
+  try{if('wakeLock' in navigator&&!wlock){wlock=await navigator.wakeLock.request('screen');wlock.addEventListener('release',()=>wlock=null)}}catch(e){}
+}
+$('wl').checked=ls.get('xs-wl')!=='0';
+$('wl').onchange=e=>{ls.set('xs-wl',e.target.checked?'1':'0');if(e.target.checked)keepAwake();else if(wlock){wlock.release();wlock=null}};
+if(!('wakeLock' in navigator))$('wl').closest('label').classList.add('hide');
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){keepAwake();if(live&&queue.length)pump()}});
+document.addEventListener('click',keepAwake);
+const visible=()=>document.hidden?new Promise(r=>{const f=()=>{if(!document.hidden){document.removeEventListener('visibilitychange',f);r()}};document.addEventListener('visibilitychange',f)}):Promise.resolve();
 function connected(){
   live=true;
   $('start').classList.add('hide');$('room').classList.add('hide');
   $('send').classList.remove('hide');$('lists').classList.remove('hide');
-  status('연결됨 — 파일을 보내세요',true);
+  status('연결됨 — 파일을 보내세요',true);keepAwake();
 }
 function reset(msg){
   live=false;gen++;try{ctl&&ctl.abort()}catch(e){}
@@ -209,23 +222,35 @@ function post1(url,body,prog){
   });
 }
 async function post(url,body,prog){
-  for(let i=0;;i++){try{return await post1(url,body,prog)}catch(e){if(i>=6||!live)throw e;await sleep(1000)}}
+  for(let i=0;;i++){
+    await visible();
+    try{return await post1(url,body,prog)}catch(e){if(!live)throw e;await sleep(Math.min(5000,1000+i*500))}
+  }
 }
 /* ---------- 받기 ---------- */
 async function recvLoop(d,g){
+  let f=null;
   while(g===gen){
     try{
       ctl=new AbortController();
       const r=await fetch(P(d,inN),{cache:'no-store',signal:ctl.signal});
       if(!r.ok)throw 0;
-      const m=JSON.parse(await r.text());inN++;
-      if(m.t!=='h')continue;
-      const f={...m,parts:[],got:0,el:addItem('rx',m.name,m.size)};
-      const r2=await fetch(P(d,inN),{cache:'no-store',signal:ctl.signal});inN++;
-      const rd=r2.body.getReader();
-      while(true){const {done,value}=await rd.read();if(done)break;f.parts.push(value);f.got+=value.byteLength;f.el.querySelector('i').style.width=(f.got/f.size*100)+'%'}
-      finish(f);
-    }catch(e){if(g!==gen)return;await sleep(1500)}
+      const rd=r.body.getReader();let buf=new Uint8Array(0),hl=-1,parts=[],n=0;
+      while(true){
+        const {done,value}=await rd.read();if(done)break;
+        if(hl<0){
+          const t=new Uint8Array(buf.length+value.length);t.set(buf);t.set(value,buf.length);buf=t;
+          if(buf.length<4)continue;
+          const L=new DataView(buf.buffer).getUint32(0);if(buf.length<4+L)continue;
+          const m=JSON.parse(new TextDecoder().decode(buf.slice(4,4+L)));hl=L;
+          if(!f||f.name!==m.name||f.size!==m.size){f={...m,el:addItem('rx',m.name,m.size)}}
+          const rest=buf.slice(4+L);if(rest.length){parts.push(rest);n+=rest.length}
+        }else{parts.push(value);n+=value.byteLength}
+        f.el.querySelector('i').style.width=(n/f.size*100)+'%';
+      }
+      if(hl<0||n<f.size)throw 0;
+      inN++;f.parts=parts;finish(f);f=null;
+    }catch(e){if(g!==gen)return;await sleep(1500);await visible()}
   }
 }
 
@@ -282,9 +307,11 @@ async function pump(){
     const f=queue.shift();const el=addItem('tx',f.name,f.size);const bar=el.querySelector('i');
     try{
       el.querySelector('.m').textContent=fmt(f.size)+' · 상대 폰 대기 중…';
-      await post(P(d,outN++),JSON.stringify({t:'h',name:f.name,size:f.size,mime:f.type}));
-      el.querySelector('.m').textContent=fmt(f.size)+' · 보내는 중…';
-      await post(P(d,outN++),f,x=>bar.style.width=(x*100)+'%');
+      const hj=new TextEncoder().encode(JSON.stringify({name:f.name,size:f.size,mime:f.type}));
+      const hl=new Uint8Array(4);new DataView(hl.buffer).setUint32(0,hj.length);
+      const body=new Blob([hl,hj,f],{type:'application/octet-stream'});
+      await post(P(d,outN),body,x=>{bar.style.width=(x*100)+'%';el.querySelector('.m').textContent=fmt(f.size)+' · 보내는 중…'});
+      outN++;
       el.querySelector('.bar').remove();el.querySelector('.m').textContent=fmt(f.size)+' · 보내기 완료';
     }catch(e){el.querySelector('.m').textContent=fmt(f.size)+' · 보내기 실패 — 다시 연결 후 재전송';reset('연결 끊김 — 다시 연결하세요');break}
   }
