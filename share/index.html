@@ -11,19 +11,21 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <title>X Share</title>
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#fff,#0d0e18);--ink:light-dark(#14110f,#eef0ff);--mut:light-dark(#6b6f7a,#9aa0b4);--ac:#1d2bd8;--ac2:light-dark(#eef0ff,#1a1d3a);--ok:#14a05a;--line:light-dark(#d9dcea,#2c3050)}
+:root{color-scheme:light;--bg:#ffffff;--ink:#14110f;--mut:#5b606c;--ac:#1d2bd8;--acT:#1d2bd8;--ac2:#eef0ff;--ok:#14a05a;--line:#c9cde0}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#0d0e18;--ink:#f2f3ff;--mut:#b4b9cc;--ac:#3b4bff;--acT:#a9b2ff;--ac2:#1c2040;--line:#3a3f66}}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,"Segoe UI",Roboto,"Noto Sans KR",sans-serif;padding:env(safe-area-inset-top) 16px calc(24px + env(safe-area-inset-bottom))}
 main{max-width:560px;margin:0 auto}
 h1{font-size:34px;line-height:1.05;margin:22px 0 4px}
 .sub{color:var(--mut);margin:0 0 18px}
 .card{background:var(--ac2);border-radius:18px;padding:18px;margin-bottom:14px}
-button,.btn{appearance:none;border:0;border-radius:14px;min-height:48px;padding:0 16px;font:600 16px/1.2 inherit;background:var(--ac);color:#fff;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;text-align:center;text-decoration:none}
-button.ghost,.btn.ghost{background:transparent;color:var(--ac);border:2px solid var(--ac)}
+button,.btn{appearance:none;border:0;-webkit-text-fill-color:currentColor;border-radius:14px;min-height:48px;padding:0 16px;font:600 16px/1.2 inherit;background:var(--ac);color:#fff;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;text-align:center;text-decoration:none}
+button.ghost,.btn.ghost{background:transparent;color:var(--acT);border:2px solid var(--acT)}
 button.big{min-height:64px;font-size:19px}
+button:disabled{opacity:.55}
 .row{display:flex;gap:10px;flex-wrap:wrap}.row>*{flex:1 1 130px}
 input[type=text]{font:600 28px/1 inherit;letter-spacing:.3em;text-align:center;width:100%;min-height:56px;border-radius:14px;border:2px solid var(--line);background:var(--bg);color:var(--ink)}
-.code{font:800 56px/1 ui-monospace,monospace;letter-spacing:.15em;text-align:center;color:var(--ac);margin:6px 0}
+.code{font:800 56px/1 ui-monospace,monospace;letter-spacing:.15em;text-align:center;color:var(--acT);margin:6px 0}
 #qr{display:flex;justify-content:center;margin:10px 0}#qr img,#qr canvas{background:#fff;padding:8px;border-radius:10px}
 .status{font-weight:600;text-align:center;margin:6px 0 12px}
 .dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--mut);margin-right:6px}.on .dot{background:var(--ok)}
@@ -37,11 +39,11 @@ audio{width:100%;margin-top:6px}
 h2{font-size:18px;margin:0 0 8px}
 .small{font-size:13px;color:var(--mut)}
 .fold{font-weight:600;margin:6px 0 10px;overflow-wrap:anywhere}
-details{margin-top:10px}summary{cursor:pointer;font-weight:600;color:var(--ac);min-height:32px}
+details{margin-top:10px}summary{cursor:pointer;font-weight:600;color:var(--acT);min-height:32px}
 details ol{padding-left:20px;margin:6px 0}details li{margin:4px 0}
 label.tg{display:flex;align-items:center;gap:10px;font-weight:600;min-height:44px}
 label.tg input{width:22px;height:22px}
-:focus-visible{outline:3px solid var(--ac);outline-offset:2px}
+:focus-visible{outline:3px solid var(--acT);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
