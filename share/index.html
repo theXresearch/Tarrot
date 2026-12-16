@@ -99,7 +99,7 @@ label.tg input{width:24px;height:24px;accent-color:var(--ac)}
   <ol class="small"><li>아이폰 Safari: 아래 Share 버튼 → Add to Home Screen</li><li>갤럭시 Chrome: ⋮ → Add to Home screen (또는 Install app)</li></ol>
 </details>
 
-<p class="small" style="text-align:center">두 폰 모두 이 앱을 열어 둔 상태에서 전송 · 파일은 서버를 거치지 않고 폰끼리 직접 전송</p>
+<p class="small" style="text-align:center">두 폰 모두 이 앱을 열어 둔 상태에서 전송 · 파일은 중계 서버를 거쳐 바로 전달되며 서버에 저장되지 않습니다</p>
 </main>
 
 <script>
@@ -107,21 +107,14 @@ window.onerror=(m)=>{const e=document.getElementById('stt');if(e){document.getEl
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js',{scope:'./'}).catch(()=>{});
 function loadJS(urls){return new Promise((ok,no)=>{const t=i=>{if(i>=urls.length)return no();const sc=document.createElement('script');sc.src=urls[i];sc.onload=ok;sc.onerror=()=>{sc.remove();t(i+1)};document.head.append(sc)};t(0)})}
 window.libs=Promise.all([
- loadJS(['https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js','https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js']),
  loadJS(['https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js','https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js']).catch(()=>{})
 ]);
 </script>
 <script>
 {
 const $=id=>document.getElementById(id);
-const PFX='thexresearch-xshare-';
-const CH=64*1024;
-const OPT={config:{iceServers:[
- {urls:['stun:stun.l.google.com:19302','stun:stun1.l.google.com:19302','stun:stun.cloudflare.com:3478']},
- {urls:['turn:eu-0.turn.peerjs.com:3478','turn:us-0.turn.peerjs.com:3478'],username:'peerjs',credential:'peerjsp'},
- {urls:['turn:openrelay.metered.ca:80','turn:openrelay.metered.ca:443','turns:openrelay.metered.ca:443?transport=tcp'],username:'openrelayproject',credential:'openrelayproject'}
-]}};
-let peer,conn,inc=null,dir=null;
+const RELAY='https://ppng.io/thexresearch-xshare-v1-';
+let dir=null,role=null,code='',sid='',gen=0,inN=0,outN=0,live=false,ctl=null;
 const queue=[],got=[];let sending=false;
 const ls={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
 
@@ -156,82 +149,84 @@ async function writeToDir(f){
   return name;
 }
 
-/* ---------- 연결 ---------- */
-let tmo;
-function waitMsg(){clearTimeout(tmo);tmo=setTimeout(()=>{if(!conn||!conn.open){if(!peer||!peer.open)status('연결 서버에 접속 못 함 — 인터넷 확인 후 다시 시도');else if(conn)status('폰끼리 직접 연결 실패 — 두 폰을 같은 와이파이에 연결하고 다시 시도');else if($('room').classList.contains('hide'))status('상대 폰 응답 없음 — 상대 폰 화면을 켜 두고 다시 시도');$('mk').disabled=false;showRe();$('start').classList.remove('hide')}},25000)}
-async function ready(){
-  if(typeof Peer!=='undefined')return true;
-  status('준비 중…');
-  try{await window.libs}catch(e){}
-  if(typeof Peer==='undefined'){status('구성 요소를 못 불러왔습니다 — 새로고침 해 주세요');return false}
-  return true;
+/* ---------- 연결 (중계 서버 경유: 어떤 와이파이/데이터에서도 동작) ---------- */
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const rid=()=>Math.random().toString(36).slice(2,10);
+const lobby=()=>RELAY+code+'-lobby';
+const P=(d,n)=>`${RELAY}${code}-${sid}-${d}-${n}`;
+function connected(){
+  live=true;
+  $('start').classList.add('hide');$('room').classList.add('hide');
+  $('send').classList.remove('hide');$('lists').classList.remove('hide');
+  status('연결됨 — 파일을 보내세요',true);
+}
+function reset(msg){
+  live=false;gen++;try{ctl&&ctl.abort()}catch(e){}
+  $('send').classList.add('hide');$('room').classList.add('hide');$('start').classList.remove('hide');$('mk').disabled=false;
+  status(msg);showRe();
 }
 async function makeRoom(){
   $('mk').disabled=true;status('방 만드는 중…');
-  if(!await ready()){$('mk').disabled=false;return}
-  waitMsg();
-  if(peer)try{peer.destroy()}catch(e){}
-  const code=ls.get('xs-mycode')||String(Math.floor(1000+Math.random()*9000));
-  peer=new Peer(PFX+code,OPT);
-  peer.on('open',()=>{clearTimeout(tmo);
-    ls.set('xs-mycode',code);
-    $('start').classList.add('hide');$('room').classList.remove('hide');
-    $('codev').textContent=code;status('상대 폰 기다리는 중…');
-    const url=location.href.split('#')[0]+'#'+code;
-    try{$('qr').innerHTML='';new QRCode($('qr'),{text:url,width:170,height:170})}catch(e){}
-  });
-  peer.on('connection',c=>setup(c));
-  peer.on('disconnected',()=>{try{peer.reconnect()}catch(e){}});
-  peer.on('error',e=>{
-    if(e.type==='unavailable-id'){peer.destroy();ls.set('xs-mycode','');makeRoom()}
-    else{status('오류: '+e.type+' — 다시 눌러 주세요');$('mk').disabled=false}
-  });
-}
-
-async function join(code){
-  code=(code||'').replace(/\D/g,'');
-  if(code.length!==4)return;
-  status('연결 중…');
-  if(!await ready())return;
-  waitMsg();
-  if(peer)try{peer.destroy()}catch(e){}
-  peer=new Peer(OPT);
-  peer.on('open',()=>{status('상대 폰 찾는 중…');setup(peer.connect(PFX+code,{serialization:'raw',reliable:true}),code)});
-  peer.on('error',e=>status(e.type==='peer-unavailable'?'그 번호의 방이 없습니다 — 상대 폰에서 앱을 열어 두세요':'오류: '+e.type));
-}
-
-function setup(c,code){
-  conn=c;
-  if(!code)status('상대 폰 연결 중…');
-  let w=0;const iv=setInterval(()=>{const pc=c.peerConnection;if(pc){clearInterval(iv);
-    pc.addEventListener('iceconnectionstatechange',()=>{const st=pc.iceConnectionState;
-      if(st==='checking'&&!c.open)status('폰끼리 직접 연결 시도 중…');
-      if(st==='failed'){status('폰끼리 직접 연결 실패 — 두 폰을 같은 와이파이에 연결하고 다시 시도');showRe();$('start').classList.remove('hide');$('mk').disabled=false}
-    })}else if(++w>100)clearInterval(iv)},100);
-  c.on('open',()=>{
-    clearTimeout(tmo);
-    if(code)ls.set('xs-last',code);
-    try{c.dataChannel.binaryType='arraybuffer'}catch(e){}
-    $('start').classList.add('hide');$('room').classList.add('hide');
-    $('send').classList.remove('hide');$('lists').classList.remove('hide');
-    status('연결됨 — 파일을 보내세요',true);
-  });
-  c.on('data',onData);
-  c.on('close',()=>{status('연결 끊김 — 다시 연결하세요');$('send').classList.add('hide');$('start').classList.remove('hide');showRe()});
-}
-
-/* ---------- 받기 ---------- */
-async function onData(d){
-  if(typeof d==='string'){
-    const m=JSON.parse(d);
-    if(m.t==='h')inc={...m,parts:[],got:0,el:addItem('rx',m.name,m.size)};
-    return;
+  gen++;const g=gen;role='host';
+  code=ls.get('xs-mycode')||String(Math.floor(1000+Math.random()*9000));ls.set('xs-mycode',code);
+  $('start').classList.add('hide');$('room').classList.remove('hide');
+  $('codev').textContent=code;status('상대 폰 기다리는 중…');
+  const url=location.href.split('#')[0]+'#'+code;
+  try{await window.libs}catch(e){}
+  try{$('qr').innerHTML='';new QRCode($('qr'),{text:url,width:170,height:170})}catch(e){}
+  while(g===gen){
+    try{
+      const r=await fetch(lobby(),{cache:'no-store'});
+      const m=await r.json();
+      if(m.t==='hi'&&m.sid){sid=m.sid;inN=0;outN=0;recvLoop('toh',++gen);connected();return}
+    }catch(e){await sleep(1500)}
   }
-  if(!inc)return;
-  if(d instanceof Blob)d=await d.arrayBuffer();
-  inc.parts.push(d);inc.got+=d.byteLength;
-  inc.el.querySelector('i').style.width=(inc.got/inc.size*100)+'%';
-  if(inc.got>=inc.size){const f=inc;inc=null;finish(f)}
+}
+let joining='';
+async function join(c){
+  c=(c||'').replace(/\D/g,'');
+  if(c.length!==4||joining===c||(live&&code===c&&role==='guest'))return;
+  joining=c;gen++;const g=gen;role='guest';code=c;sid=rid();inN=0;outN=0;
+  status('상대 폰 찾는 중…');
+  const end=Date.now()+25000;
+  while(g===gen&&Date.now()<end){
+    const ac=new AbortController();const t=setTimeout(()=>ac.abort(),end-Date.now());
+    try{
+      const r=await fetch(lobby(),{method:'POST',body:JSON.stringify({t:'hi',sid}),headers:{'Content-Type':'text/plain'},signal:ac.signal});
+      clearTimeout(t);if(!r.ok)throw 0;
+      joining='';if(g!==gen)return;
+      ls.set('xs-last',code);recvLoop('tog',++gen);connected();return;
+    }catch(e){clearTimeout(t);await sleep(800)}
+  }
+  joining='';
+  if(g===gen)reset(code+' 방이 응답 없음 — 상대 폰에서 방 만들기를 누르고 화면을 켜 둔 뒤 다시 시도');
+}
+function post1(url,body,prog){
+  return new Promise((ok,no)=>{
+    const x=new XMLHttpRequest();x.open('POST',url);
+    if(prog)x.upload.onprogress=e=>{if(e.lengthComputable)prog(e.loaded/e.total)};
+    x.onload=()=>x.status<300?ok():no();x.onerror=no;x.send(body);
+  });
+}
+async function post(url,body,prog){
+  for(let i=0;;i++){try{return await post1(url,body,prog)}catch(e){if(i>=6||!live)throw e;await sleep(1000)}}
+}
+/* ---------- 받기 ---------- */
+async function recvLoop(d,g){
+  while(g===gen){
+    try{
+      ctl=new AbortController();
+      const r=await fetch(P(d,inN),{cache:'no-store',signal:ctl.signal});
+      if(!r.ok)throw 0;
+      const m=JSON.parse(await r.text());inN++;
+      if(m.t!=='h')continue;
+      const f={...m,parts:[],got:0,el:addItem('rx',m.name,m.size)};
+      const r2=await fetch(P(d,inN),{cache:'no-store',signal:ctl.signal});inN++;
+      const rd=r2.body.getReader();
+      while(true){const {done,value}=await rd.read();if(done)break;f.parts.push(value);f.got+=value.byteLength;f.el.querySelector('i').style.width=(f.got/f.size*100)+'%'}
+      finish(f);
+    }catch(e){if(g!==gen)return;await sleep(1500)}
+  }
 }
 
 async function finish(f){
@@ -282,16 +277,16 @@ function addItem(where,name,size){
 /* ---------- 보내기 ---------- */
 async function pump(){
   if(sending)return;sending=true;
-  while(queue.length&&conn&&conn.open){
-    const f=queue.shift();const el=addItem('tx',f.name,f.size);
-    conn.send(JSON.stringify({t:'h',name:f.name,size:f.size,mime:f.type}));
-    const dc=conn.dataChannel;
-    for(let o=0;o<f.size;o+=CH){
-      while(dc.bufferedAmount>4*1024*1024)await new Promise(r=>setTimeout(r,30));
-      conn.send(await f.slice(o,o+CH).arrayBuffer());
-      el.querySelector('i').style.width=Math.min(100,(o+CH)/f.size*100)+'%';
-    }
-    el.querySelector('.bar').remove();el.querySelector('.m').textContent=fmt(f.size)+' · 보내기 완료';
+  const d=role==='host'?'tog':'toh';
+  while(queue.length&&live){
+    const f=queue.shift();const el=addItem('tx',f.name,f.size);const bar=el.querySelector('i');
+    try{
+      el.querySelector('.m').textContent=fmt(f.size)+' · 상대 폰 대기 중…';
+      await post(P(d,outN++),JSON.stringify({t:'h',name:f.name,size:f.size,mime:f.type}));
+      el.querySelector('.m').textContent=fmt(f.size)+' · 보내는 중…';
+      await post(P(d,outN++),f,x=>bar.style.width=(x*100)+'%');
+      el.querySelector('.bar').remove();el.querySelector('.m').textContent=fmt(f.size)+' · 보내기 완료';
+    }catch(e){el.querySelector('.m').textContent=fmt(f.size)+' · 보내기 실패 — 다시 연결 후 재전송';reset('연결 끊김 — 다시 연결하세요');break}
   }
   sending=false;
 }
@@ -300,7 +295,7 @@ function showRe(){const l=ls.get('xs-last');if(l){$('re').textContent='다시 �
 $('mk').onclick=makeRoom;
 $('re').onclick=()=>join(ls.get('xs-last'));
 $('cin').addEventListener('input',e=>{const v=e.target.value.replace(/\D/g,'');e.target.value=v;if(v.length===4)join(v)});
-$('fi').onchange=e=>{if(!conn||!conn.open)return;queue.push(...e.target.files);e.target.value='';pump()};
+$('fi').onchange=e=>{if(!live)return;queue.push(...e.target.files);e.target.value='';pump()};
 showRe();
 const h=location.hash.replace('#','');if(/^\d{4}$/.test(h))join(h);
 }
