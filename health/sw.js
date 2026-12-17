@@ -1,4 +1,4 @@
-const C="health-5f1ed380",M="xr-model-v1";const FILES=["./","./index.html","./zxing.min.js","./manifest.webmanifest","./icon-192.png","./icon-512.png","./apple-touch-icon.png"];
+const C="health-8fd23cbb",M="xr-model-v1";const FILES=["./","./index.html","./zxing.min.js","./manifest.webmanifest","./icon-192.png","./icon-512.png","./apple-touch-icon.png"];
 self.addEventListener("install",e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting()))});
 self.addEventListener("activate",e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k.startsWith("health-")&&k!==C).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
 // 음식 인식 모델·인식 라이브러리: 한 번 받으면 앱을 업데이트해도 지우지 않고 계속 씀 (인터넷 없이 인식)

@@ -1751,6 +1751,7 @@ function vSettings() {
   return `${header(true)}<h1>설정</h1>
   ${groups.map(gr => `<div class="card tight list"><p class="mute" style="margin:6px 0 0">${gr}</p>${SET_ITEMS.filter(x => x[1] === gr).map(row).join("")}
     ${gr === "AI·사진 인식" ? `<div style="padding:8px 0"><b>지금 쓸 수 있는 인식</b><p class="mute" style="margin:4px 0 0">Google 음식 사진: ${g.food}<br>Google 글자 읽기 (영양성분표·약 라벨): ${g.text}<br>AI: ${S.aiAvail ? (SET.on("ai") ? "연결됨" : "꺼 둠") : "API 키 없음"}</p></div>${apiKeyBlock()}` : ""}</div>`).join("")}
+  ${fgBasisCard()}
   <p class="mute">설정은 이 기기에만 저장됩니다. 기록은 지워지지 않고, 끈 기능은 화면에서만 숨겨집니다.</p>` }
 function SET_BIND() {
   document.querySelectorAll("[data-set]").forEach(i => i.addEventListener("change", () => { SET.set(i.dataset.set, i.checked); render() }));
@@ -1926,34 +1927,44 @@ function ONB_BIND() {
 }
 
 // ===== 음식 가이드: 8체질 섭생표 재료 + 표에 없는 재료·요리(★, 섭생표 재료로 환산) =====
-// ★ 판정 기준: 표에 없는 음식은 들어가는 섭생표 재료와 비중(주재료 2, 부재료 1 이하)으로 가중평균.
-//   재료 자체가 표에 없으면 성질이 같은 표 재료로 대신함 (예: 양고기 → 염소고기, 레몬 → 귤·오렌지+매실).
-const FG_EXTRA = [ // [이름, 분류, 대신하는 섭생표 재료, 근거]
-  ["양고기", "고기·계란", { 염소고기: 1 }, "같은 따뜻한 성질의 붉은 고기"], ["칠면조", "고기·계란", { 닭고기: 0.6, 오리고기: 0.4 }, "가금류, 닭보다 덜 따뜻함"],
-  ["소시지·햄", "고기·계란", { 돼지고기: 1, 설탕: 0.2 }, "돼지고기 가공품"], ["베이컨", "고기·계란", { 돼지고기: 1 }, "돼지고기"],
-  ["연어", "해산물", { 붉은살생선: 1 }, "붉은살 생선"], ["참치", "해산물", { 붉은살생선: 1 }, "붉은살 생선"], ["고등어", "해산물", { 붉은살생선: 0.5, 바다생선: 0.5 }, "등푸른 바다 생선"],
-  ["대구·명태", "해산물", { 흰살생선: 1 }, "흰살 생선"], ["광어·도미", "해산물", { 흰살생선: 1 }, "흰살 생선"], ["멸치", "해산물", { 바다생선: 1 }, "바다 생선"],
-  ["오징어·문어", "해산물", { 조개류: 1 }, "연체류는 조개류와 같이 봄"], ["랍스터", "해산물", { 새우게: 1 }, "갑각류"], ["장어", "해산물", { 민물생선: 1 }, "민물 생선"],
-  ["양배추", "채소·버섯", { 푸른잎채소: 1 }, "잎채소"], ["브로콜리", "채소·버섯", { 푸른잎채소: 1 }, "잎채소"], ["케일", "채소·버섯", { 푸른잎채소: 1 }, "잎채소"], ["상추", "채소·버섯", { 푸른잎채소: 1 }, "잎채소"],
-  ["아스파라거스", "채소·버섯", { 푸른잎채소: 1 }, "녹색 채소"], ["양파", "채소·버섯", { 마늘: 0.5, 뿌리채소: 0.5 }, "매운 맛의 뿌리 채소"], ["대파·쪽파", "채소·버섯", { 마늘: 0.5, 부추: 0.5 }, "따뜻한 향채"],
-  ["콩나물", "채소·버섯", { 콩: 0.5, 푸른잎채소: 0.5 }, "콩의 싹"], ["숙주", "채소·버섯", { 녹두: 1 }, "녹두의 싹"], ["무", "채소·버섯", { 뿌리채소: 1 }, "뿌리채소"], ["당근", "채소·버섯", { 뿌리채소: 1 }, "뿌리채소"],
-  ["피망", "채소·버섯", { 파프리카: 1 }, "같은 고추류 채소"], ["올리브", "채소·버섯", { 올리브유: 1 }, "올리브유의 원료"],
-  ["퀴노아", "곡류·면·빵", { 현미: 0.5, 수수: 0.5 }, "통곡류"], ["파스타면", "곡류·면·빵", { 밀가루: 1 }, "밀가루"], ["빵", "곡류·면·빵", { 밀가루: 1 }, "밀가루"], ["쌀국수면", "곡류·면·빵", { 백미: 1 }, "쌀"],
-  ["당면", "곡류·면·빵", { 고구마: 1 }, "고구마 전분"], ["떡", "곡류·면·빵", { 찹쌀: 0.6, 백미: 0.4 }, "쌀·찹쌀"],
-  ["병아리콩", "콩·견과·유제품", { 콩: 1 }, "콩류"], ["렌틸콩", "콩·견과·유제품", { 팥: 0.5, 콩: 0.5 }, "작은 콩류"], ["요거트", "콩·견과·유제품", { 우유유제품: 1 }, "유제품"],
-  ["크림치즈", "콩·견과·유제품", { 치즈: 1 }, "치즈"], ["땅콩버터", "콩·견과·유제품", { 견과류: 1 }, "견과"], ["아몬드밀크", "콩·견과·유제품", { 견과류: 0.7, 찬물: 0.3 }, "견과 음료"],
-  ["간장", "양념·기름", { 콩: 0.5, 된장: 0.5 }, "콩 발효"], ["고추장", "양념·기름", { 고추: 0.6, 된장: 0.2, 찹쌀: 0.2 }, "고추 발효 양념"], ["카레 가루", "양념·기름", { 열성향신료: 1 }, "열성 향신료"],
-  ["계피", "양념·기름", { 열성향신료: 1 }, "열성 향신료"], ["와사비·겨자", "양념·기름", { 열성향신료: 0.5, 고추: 0.5 }, "매운 향신료"], ["마요네즈", "양념·기름", { 계란노른자: 0.4, 콩기름: 0.6 }, "계란·기름"],
-  ["메이플시럽", "양념·기름", { 설탕: 1 }, "당류"], ["초콜릿", "양념·기름", { 카페인: 0.4, 설탕: 0.6 }, "카카오·설탕"],
-  ["레몬·라임", "과일", { 귤오렌지: 0.5, 매실: 0.5 }, "신맛 감귤"], ["자몽", "과일", { 귤오렌지: 1 }, "감귤류 (스타틴 등 일부 약과 함께 먹지 말 것)"], ["멜론", "과일", { 수박메론: 1 }, "박과 과일"], ["체리", "과일", { 체리살구: 1 }, "핵과"],
-  ["홍차", "차", { 카페인: 1 }, "카페인 차"], ["보이차", "차", { 카페인: 0.5, 더운물: 0.5 }, "발효 카페인 차"], ["우롱차", "차", { 녹차허브차: 0.5, 카페인: 0.5 }, "반발효 차"],
-  ["생강차", "차", { 생강: 1, 꿀: 0.3 }, "생강"], ["대추차", "차", { 대추: 1 }, "대추"], ["유자차", "차", { 유자: 1, 설탕: 0.4 }, "유자"], ["보리차", "차", { 보리: 1 }, "보리"],
-  ["옥수수차", "차", { 옥수수: 1 }, "옥수수"], ["둥굴레·우엉차", "차", { 우엉: 1 }, "뿌리 차"], ["페퍼민트차", "차", { 녹차허브차: 1 }, "허브차"], ["캐모마일차", "차", { 국화차: 1 }, "꽃차"],
-  ["계피차·수정과", "차", { 열성향신료: 0.6, 생강: 0.4, 설탕: 0.3 }, "계피·생강"], ["매실차", "차", { 매실: 1, 설탕: 0.4 }, "매실"], ["오미자차", "차", { 오미자: 1 }, "오미자"],
-  ["아이스 아메리카노", "음료", { 카페인: 1, 얼음: 0.6 }, "커피 + 얼음"], ["탄산수", "음료", { 찬물: 1 }, "찬물"], ["콜라·사이다", "음료", { 설탕: 1, 찬물: 0.5 }, "설탕 음료"],
-  ["코코넛워터", "음료", { 코코넛: 1 }, "코코넛"], ["토마토주스", "음료", { 토마토: 1 }, "토마토"], ["녹즙·그린주스", "음료", { 푸른잎채소: 1 }, "잎채소"], ["콤부차", "음료", { 녹차허브차: 0.7, 매실: 0.3 }, "발효 차"],
-  ["단백질 셰이크 (유청)", "음료", { 우유유제품: 1 }, "우유 단백질"], ["식혜", "음료", { 백미: 0.6, 설탕: 0.6, 보리: 0.3 }, "쌀·엿기름"],
-  ["소주", "술", { 위스키: 1 }, "증류주"], ["막걸리", "술", { 백미: 0.7, 맥주: 0.7 }, "쌀 발효주"], ["사케", "술", { 백미: 0.5, 위스키: 0.5 }, "쌀 발효주"], ["하이볼", "술", { 위스키: 1, 얼음: 0.5 }, "위스키 + 탄산"],
+// ===== 섭생표에 없는 음식의 판정 기준 (판정 기준 v1, 설정 › 판정 기준과 근거에 같은 내용) =====
+// 1단계 원문     : 8체질 섭생표 항목 → 등급 그대로
+// 2단계 묶음·같은 식물 : 섭생표의 묶음 항목에 속하거나(연어 ∈ 붉은살 생선), 섭생표 재료 그 자체로 만든 것(보리차 = 보리) → 그 항목 등급
+// 3단계 구성 환산 : 요리 = 1·2단계 재료 + 비중. 피할 재료는 다른 재료로 상쇄하지 않음 (compEval 규칙)
+// 4단계 식품군 합의: 섭생표에도 묶음에도 없는 단일 재료 → 같은 식품군 섭생표 항목들의 평균 등급.
+//                    평균이 확실할 때(|평균 등급| ≥ 1)만 ○ 또는 ✕로 표시하고, 아니면 보통(근거 부족). ◎·✕✕는 쓰지 않음.
+//                    근거: 섭생표 항목을 하나씩 빼고 같은 방법으로 맞혀 보면, 표시한 경우의 약 81%가 방향이 맞음 (설정 화면에서 매번 다시 계산)
+//                    (예전 방식인 '비슷한 재료 하나로 대신'은 같은 검사에서 46~49%만 맞고 12~15%는 정반대 → 폐기)
+// 5단계 AI 분해  : 목록에 없는 음식은 AI가 1·2·4단계 재료로 나눈 뒤 3단계 규칙
+// 늘 우선        : 먹어 보고 남긴 '편함·불편' 기록
+// 규칙: m = 섭생표 항목(들) 그대로 · g = 식품군 합의 · c = 구성 환산
+const FG_EXTRA = [ // [이름, 가이드 분류, 규칙, 근거]
+  ["양고기", "고기·계란", { g: "육지육류" }, "섭생표에 없음 → 고기류 합의"], ["칠면조", "고기·계란", { g: "육지육류" }, "섭생표에 없음 → 고기류 합의"],
+  ["소시지·햄", "고기·계란", { c: { 돼지고기: 1, 설탕: 0.2 } }, "돼지고기 가공품"], ["베이컨", "고기·계란", { m: ["돼지고기"] }, "돼지고기"],
+  ["연어", "해산물", { m: ["붉은살생선"] }, "붉은살 생선"], ["참치", "해산물", { m: ["붉은살생선"] }, "붉은살 생선"], ["고등어", "해산물", { m: ["붉은살생선", "바다생선"] }, "등푸른 바다 생선"],
+  ["대구·명태", "해산물", { m: ["흰살생선"] }, "흰살 생선"], ["광어·도미", "해산물", { m: ["흰살생선"] }, "흰살 생선"], ["멸치", "해산물", { m: ["바다생선"] }, "바다 생선"],
+  ["오징어·문어", "해산물", { g: "해산물" }, "섭생표에 없음 → 해산물 합의"], ["랍스터", "해산물", { m: ["새우게"] }, "새우·게와 같은 갑각류"], ["장어", "해산물", { m: ["민물생선"] }, "민물 생선"],
+  ["양배추", "채소·버섯", { m: ["푸른잎채소"] }, "잎채소"], ["케일", "채소·버섯", { m: ["푸른잎채소"] }, "잎채소"], ["상추", "채소·버섯", { m: ["푸른잎채소"] }, "잎채소"],
+  ["브로콜리", "채소·버섯", { g: "잎채소" }, "섭생표에 없음 → 잎채소 합의"], ["아스파라거스", "채소·버섯", { g: "잎채소" }, "섭생표에 없음 → 잎채소 합의"],
+  ["양파", "채소·버섯", { g: "뿌리채소" }, "섭생표에 없음 → 뿌리채소 합의"], ["대파·쪽파", "채소·버섯", { g: "잎채소" }, "섭생표에 없음 → 잎채소 합의"],
+  ["콩나물", "채소·버섯", { m: ["콩"] }, "콩의 싹 (같은 식물)"], ["숙주", "채소·버섯", { m: ["녹두"] }, "녹두의 싹 (같은 식물)"], ["무", "채소·버섯", { m: ["뿌리채소"] }, "뿌리채소"], ["당근", "채소·버섯", { m: ["뿌리채소"] }, "뿌리채소"],
+  ["피망", "채소·버섯", { m: ["파프리카"] }, "파프리카와 같은 식물"], ["올리브", "채소·버섯", { m: ["올리브유"] }, "올리브유와 같은 식물"],
+  ["퀴노아", "곡류·면·빵", { g: "곡류" }, "섭생표에 없음 → 곡류 합의"], ["파스타면", "곡류·면·빵", { m: ["밀가루"] }, "밀가루"], ["빵", "곡류·면·빵", { m: ["밀가루"] }, "밀가루"], ["쌀국수면", "곡류·면·빵", { m: ["백미"] }, "쌀"],
+  ["당면", "곡류·면·빵", { m: ["고구마"] }, "고구마 전분"], ["떡", "곡류·면·빵", { c: { 찹쌀: 0.6, 백미: 0.4 } }, "쌀·찹쌀"],
+  ["병아리콩", "콩·견과·유제품", { g: "콩류" }, "섭생표에 없음 → 콩류 합의"], ["렌틸콩", "콩·견과·유제품", { g: "콩류" }, "섭생표에 없음 → 콩류 합의"], ["요거트", "콩·견과·유제품", { m: ["우유유제품"] }, "유제품"],
+  ["크림치즈", "콩·견과·유제품", { m: ["치즈"] }, "치즈"], ["땅콩버터", "콩·견과·유제품", { m: ["견과류"] }, "견과"], ["아몬드밀크", "콩·견과·유제품", { m: ["견과류"] }, "견과"],
+  ["간장", "양념·기름", { m: ["된장"] }, "콩 발효 양념"], ["고추장", "양념·기름", { c: { 고추: 0.6, 된장: 0.2, 찹쌀: 0.2 } }, "고추·발효 양념"], ["카레 가루", "양념·기름", { m: ["열성향신료"] }, "열성 향신료"],
+  ["계피", "양념·기름", { m: ["열성향신료"] }, "열성 향신료"], ["와사비·겨자", "양념·기름", { m: ["열성향신료"] }, "매운 향신료"], ["마요네즈", "양념·기름", { c: { 계란노른자: 0.4, 콩기름: 0.6 } }, "계란·기름"],
+  ["메이플시럽", "양념·기름", { m: ["설탕"] }, "당류"], ["코코아", "양념·기름", { g: "견과" }, "섭생표에 없음 → 씨앗·견과 합의"], ["초콜릿", "양념·기름", { c: { 설탕: 1, 코코아: 0.8, 우유유제품: 0.3 } }, "설탕·코코아"],
+  ["레몬·라임", "과일", { g: "과일" }, "섭생표에 없음 → 과일 합의"], ["자몽", "과일", { g: "과일" }, "섭생표에 없음 → 과일 합의 (스타틴 등 일부 약과 함께 먹지 말 것)"], ["멜론", "과일", { m: ["수박메론"] }, "수박·메론"], ["체리", "과일", { m: ["체리살구"] }, "체리·살구"],
+  ["홍차", "차", { m: ["녹차허브차"] }, "녹차와 같은 찻잎"], ["보이차", "차", { m: ["녹차허브차"] }, "녹차와 같은 찻잎"], ["우롱차", "차", { m: ["녹차허브차"] }, "녹차와 같은 찻잎"],
+  ["생강차", "차", { c: { 생강: 1, 꿀: 0.3 } }, "생강 + 꿀"], ["대추차", "차", { m: ["대추"] }, "대추"], ["유자차", "차", { c: { 유자: 1, 설탕: 0.4 } }, "유자 + 설탕"], ["보리차", "차", { m: ["보리"] }, "보리"],
+  ["옥수수차", "차", { m: ["옥수수"] }, "옥수수"], ["우엉차", "차", { m: ["우엉"] }, "우엉"], ["페퍼민트차", "차", { m: ["녹차허브차"] }, "허브차"], ["캐모마일차", "차", { m: ["녹차허브차"] }, "허브차"],
+  ["계피차·수정과", "차", { c: { 열성향신료: 0.6, 생강: 0.4, 설탕: 0.3 } }, "계피·생강"], ["매실차", "차", { c: { 매실: 1, 설탕: 0.4 } }, "매실 + 설탕"], ["오미자차", "차", { m: ["오미자"] }, "오미자"],
+  ["아이스 아메리카노", "음료", { c: { 카페인: 1, 얼음: 0.6 } }, "커피 + 얼음"], ["탄산수", "음료", { m: ["찬물"] }, "찬물"], ["콜라·사이다", "음료", { c: { 설탕: 1, 찬물: 0.5 } }, "설탕 + 찬물"],
+  ["코코넛워터", "음료", { m: ["코코넛"] }, "코코넛"], ["토마토주스", "음료", { m: ["토마토"] }, "토마토"], ["녹즙·그린주스", "음료", { m: ["푸른잎채소"] }, "잎채소"], ["콤부차", "음료", { c: { 녹차허브차: 1, 설탕: 0.3 } }, "찻잎 발효"],
+  ["단백질 셰이크 (유청)", "음료", { m: ["우유유제품"] }, "우유 단백질"], ["식혜", "음료", { c: { 백미: 0.6, 설탕: 0.6, 보리: 0.3 } }, "쌀·엿기름·설탕"],
+  ["소주", "술", { g: "술" }, "섭생표에 없음 → 술 합의"], ["막걸리", "술", { g: "술" }, "섭생표에 없음 → 술 합의"], ["사케", "술", { g: "술" }, "섭생표에 없음 → 술 합의"], ["하이볼", "술", { c: { 위스키: 1, 얼음: 0.5 } }, "위스키 + 얼음"],
 ];
 // 요리: [이름, 요리 종류, 역할, 구성(섭생표·위 재료: 비중), 1회분, kcal, 단, 탄, 지]  (영양은 미국 USDA·한국 식약처 자료 기준 대략치)
 // 역할: 한그릇 = 이것만으로 한 끼, 메인 = 밥·빵과 함께, 곁들임 = 반찬·샐러드, 주식 = 밥·빵·면, 국 = 국·수프, 디저트
@@ -2061,16 +2072,18 @@ const FG_FIX = { "김치": { 푸른잎채소: 1.5, 고추: 1, 마늘: 0.3 }, "�
   "아이스크림": { 우유유제품: 1.5, 설탕: 1, 얼음: 0.5 }, "케이크": { 밀가루: 1.5, 설탕: 1, 계란노른자: 0.5, 버터: 0.5 }, "도넛": { 밀가루: 1.5, 설탕: 1, 콩기름: 1 }, "쿠키": { 밀가루: 1.5, 설탕: 1, 버터: 0.7 },
   "과자·칩": { 감자: 2, 콩기름: 1 }, "탄산음료": { 설탕: 1, 찬물: 0.5 }, "치킨 (프라이드)": { 닭고기: 2, 밀가루: 0.7, 콩기름: 1 }, "핫도그": { 돼지고기: 1.5, 밀가루: 1.5 }, "베이글": { 밀가루: 1 },
   "고등어 구이": { 붉은살생선: 1, 바다생선: 1 }, "죽 (흰죽)": { 백미: 1 }, "장어 구이": { 민물생선: 2, 설탕: 0.3 }, "오징어": { 조개류: 1 }, "문어·낙지": { 조개류: 1 }, "흰쌀 (미국식 rice)": { 백미: 1 } };
-const FG_EX = Object.fromEntries(FG_EXTRA.map(([n, c, like, why]) => [n, { n, c, like, why }]));
+const FG_EX = Object.fromEntries(FG_EXTRA.map(([n, c, rule, why]) => [n, { n, c, rule, why }]));
 const GUIDE_COMP = {}; // 이름 → 구성 (fitOf가 씀)
 const FG_CU = ["한식", "중식", "양식", "일식·기타"];
 const FG_DISHES = FG_DISH.map(([n, cu, role, comp, serv, kcal, p, c, f]) => {
   GUIDE_COMP[n] = comp; const main = Object.entries(comp).sort((a, b) => b[1] - a[1])[0][0];
   let db = FOODDB.find(x => x.name === n);
-  if (!db && kcal) { db = { name: n, serv, kcal, p, c, f, k: FG_EX[main] ? Object.keys(FG_EX[main].like)[0] : main, alias: cu, star: 1 }; FOODDB.push(db) }
+  // 대표 재료 키: 섭생표에 있으면 그대로, 대체 재료면 그 규칙이 가리키는 섭생표 항목
+  const baseKey = m => { const ex = FG_EX[m]; return !ex ? m : ex.rule.m ? ex.rule.m[0] : ex.rule.c ? Object.keys(ex.rule.c)[0] : m };
+  if (!db && kcal) { db = { name: n, serv, kcal, p, c, f, k: baseKey(main), alias: cu, star: 1 }; FOODDB.push(db) }
   if (db) { db.cu = cu; db.role = role }
   return { n, cu, role, comp, db } });
-for (const x of FG_EXTRA) GUIDE_COMP[x[0]] = x[2];
+for (const x of FG_EXTRA) if (x[2].c) GUIDE_COMP[x[0]] = x[2].c;
 for (const [n, c] of Object.entries(FG_FIX)) if (!GUIDE_COMP[n]) GUIDE_COMP[n] = c;
 // 섭생표 재료를 가이드 분류로
 const FG_TCAT = { 곡류: "곡류·면·빵", 육지육류: "고기·계란", 계란: "고기·계란", 해산물: "해산물", 민물생선: "해산물", 해조류: "해산물", 잎채소: "채소·버섯", 뿌리채소: "채소·버섯", 열매채소: "채소·버섯", 버섯: "채소·버섯",
@@ -2078,10 +2091,59 @@ const FG_TCAT = { 곡류: "곡류·면·빵", 육지육류: "고기·계란", �
 const FG_TEA = ["녹차허브차", "국화차", "쌍화차"];
 const FG_ING = ["곡류·면·빵", "고기·계란", "해산물", "채소·버섯", "콩·견과·유제품", "양념·기름"];
 const FG_TOP = ["재료", ...FG_CU, "과일", "음료", "차", "술"];
+// 식품군 합의 (4단계): 같은 식품군 섭생표 항목들의 체질별 평균 등급 (except = 검증 때 자기 자신 빼기)
+const CAT_N = {}; function catAvg(type, except) { const xs = FOODS.filter(f => f.t === type && f.k !== except && ECM_GR[f.k]); if (!xs.length) return null; CAT_N[type] = xs.length;
+  return E8.map((c, i) => xs.reduce((s, f) => s + ECM_GR[f.k][i], 0) / xs.length) }
+// 판정 기준 자체의 정확도 (설정 › 판정 기준과 근거): 섭생표 항목을 하나씩 가린 채 4단계(식품군 합의)로 맞혀 보고 실제 등급과 비교
+let LOO_C = null;
+function fgLOO(sure = CAT_SURE) {
+  if (sure === CAT_SURE && LOO_C) return LOO_C;
+  const o = { n: 0, shown: 0, ok: 0, opp: 0, neu: 0, byType: {}, sub: { n: 0, ok: 0, opp: 0 } };
+  for (const f of FOODS) { if (!ECM_GR[f.k] || !FG_TCAT[f.t]) continue;
+    const xs = FOODS.filter(g => g.t === f.t && g.k !== f.k && ECM_GR[g.k]); if (xs.length < 3) continue;
+    const bt = o.byType[f.t] ??= { n: 0, shown: 0, ok: 0, opp: 0, neu: 0, items: xs.length + 1 };
+    for (let i = 0; i < 8; i++) { for (const g of xs) { const sg = Math.sign(ECM_GR[g.k][i]); if (!sg) continue; o.sub.n++; const sf = Math.sign(ECM_GR[f.k][i]); if (sf === sg) o.sub.ok++; else if (sf === -sg) o.sub.opp++ } // 비교용: 같은 식품군의 다른 항목 하나로 대신했을 때
+      const a = xs.reduce((s, g) => s + ECM_GR[g.k][i], 0) / xs.length, act = Math.sign(ECM_GR[f.k][i]); o.n++; bt.n++;
+      if (Math.abs(a) < sure) continue; const pr = Math.sign(a); o.shown++; bt.shown++;
+      if (act === pr) { o.ok++; bt.ok++ } else if (act === 0) { o.neu++; bt.neu++ } else { o.opp++; bt.opp++ } } }
+  if (sure === CAT_SURE) LOO_C = o; return o }
+const CAT_CACHE = {}; const CAT_SURE = 1.0; // |평균 등급| ≥ 1 일 때만 표시
+function catFit(type, r, except) { if (!r || r.none) return null; const A = except ? catAvg(type, except) : (CAT_CACHE[type] ??= catAvg(type)); if (!A) return null;
+  const W = r.w8 || w8FromAxes(r.axis_A, r.axis_B); if (!W) return null; const g = E8.reduce((s, c, i) => s + (W[c] || 0) * A[i], 0);
+  return Math.abs(g) < CAT_SURE ? 0 : Math.sign(g) * 0.5 } // ○ 또는 ✕ 까지만
 function keyFit(k, r, seen = 0) {
   const mine = r?.x?.mine; if (mine?.bad?.includes(k)) return -1; if (mine?.ok?.includes(k)) return 1;
-  if (FBY[k] || (typeof ECM_GR !== "undefined" && ECM_GR[k])) return fitOf({ k }, r);
-  if (FG_EX[k] && seen < 3) return compFit(FG_EX[k].like, r, seen + 1); return null }
+  if (ECM_GR[k]) return fit8(k, r);
+  const ex = FG_EX[k]; if (!ex || seen > 3) return null;
+  if (ex.rule.m) { const v = ex.rule.m.map(x => fit8(x, r)).filter(x => x !== null); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null }
+  if (ex.rule.g) return catFit(ex.rule.g, r);
+  if (ex.rule.c) return compFit(ex.rule.c, r, seen + 1);
+  return null }
+// 모든 화면의 음식 판정 (fitOf가 부름): 요리·구성 → 대체 재료 → 섭생표 키
+function judgeItem(item, r) {
+  if (item.name && GUIDE_COMP[item.name]) return compFit(GUIDE_COMP[item.name], r);
+  if (item.name && FG_EX[item.name]) return keyFit(item.name, r);
+  if (item.k) return keyFit(item.k, r);
+  return null }
+// 판정 근거 (단계) — 재료 하나의 단계: 1 섭생표 원문 · 2 묶음·같은 식물 · 4 식품군 합의
+function tierOfKey(k, seen = 0) {
+  if (ECM_GR[k]) return 1; const ex = FG_EX[k]; if (!ex || seen > 3) return 0;
+  if (ex.rule.m) return 2; if (ex.rule.g) return 4;
+  if (ex.rule.c) return Math.max(2, ...Object.entries(ex.rule.c).filter(([, w]) => w >= 0.4).map(([q]) => tierOfKey(q, seen + 1))); return 0 }
+// 구성 환산: 비중 0.4 이상 재료 중 가장 약한 근거 (양념 정도는 따지지 않음)
+function weakest(comp) { let t = 1, who = null; for (const [k, w] of Object.entries(comp)) { if (w < 0.4) continue; const x = tierOfKey(k); if (x > t) { t = x; who = k } } return { t, who } }
+const FG_TIER_LB = { 1: "섭생표 원문", 2: "섭생표 묶음·같은 식물", 3: "구성 환산", 4: "식품군 합의 추정", 5: "AI 분해" };
+function basisOf(item) {
+  const n = item.name || item.n, ex = FG_EX[n] || (!GUIDE_COMP[n] && FG_EX[item.k]);
+  const comp = n && GUIDE_COMP[n];
+  if (comp && !FG_EX[n]) { const w = weakest(comp), ai = item.src === "AI 추정" || LS.get("xr_fgai", []).some(x => x.n === n);
+    return { tier: ai ? 5 : 3, t: FG_TIER_LB[ai ? 5 : 3], d: `들어가는 섭생표 재료와 비중으로 계산 (피할 재료는 상쇄하지 않음)${w.t >= 4 ? `. 재료 중 '${w.who}'는 섭생표에 없어 식품군 합의로 추정한 값이라 이 판정도 그만큼 불확실` : w.t === 2 ? `. 재료 중 '${w.who}'는 섭생표 묶음에 넣어 본 것` : ""}`, weak: w.t } }
+  if (ex) { const t = ex.rule.m ? 2 : ex.rule.g ? 4 : 3;
+    return ex.rule.m ? { tier: 2, t: FG_TIER_LB[2], d: `섭생표 '${ex.rule.m.map(k => FBY[k]?.n || k).join("·")}' 등급 그대로 (${ex.why})` }
+      : ex.rule.g ? { tier: 4, t: FG_TIER_LB[4], d: `섭생표에 없어 같은 식품군(${ex.rule.g}) ${CAT_N[ex.rule.g] || ""}개 항목의 평균으로 추정. 평균이 확실할 때만 ○·✕로 표시, 아니면 보통(근거 부족)` }
+      : { tier: 3, t: FG_TIER_LB[3], d: ex.why, weak: weakest(ex.rule.c).t } }
+  const k = item.k; if (k && ECM_GR[k]) return { tier: 1, t: FG_TIER_LB[1], d: `8체질 섭생표 '${FBY[k]?.n || k}' 항목` };
+  return { tier: 0, t: "판정 없음", d: "섭생표 재료와 연결되지 않은 음식" } }
 // ★ 판정 규칙 (8체질 원칙: 해로운 재료는 다른 재료로 상쇄되지 않음)
 //  1) 기본값 = 재료 등급의 비중 가중평균
 //  2) 주재료(비중 1 이상)가 피할 재료면 → 요리 등급은 그 재료 등급을 넘지 못함
@@ -2100,7 +2162,7 @@ function fgItems(p, r) { // 전체 목록
   const out = [];
   for (const f of FOODS) { if (!FG_TCAT[f.t]) continue; const cat = FG_TEA.includes(f.k) ? "차" : FG_TCAT[f.t]; out.push({ n: f.n, k: f.k, cat, top: FG_ING.includes(cat) ? "재료" : cat, fit: keyFit(f.k, r), star: 0 }) }
   const capped = ev => ev.fit !== null && ev.avg !== undefined && ev.avg > ev.fit + 0.05 ? ev.why : null;
-  for (const x of FG_EXTRA) { const cat = x[1], ev = compEval(x[2], r); out.push({ n: x[0], k: x[0], cat, top: FG_ING.includes(cat) ? "재료" : cat, fit: ev.fit, capBy: capped(ev), star: 1, why: x[3], comp: x[2] }) }
+  for (const x of FG_EXTRA) { const cat = x[1], rule = x[2], ev = rule.c ? compEval(rule.c, r) : { fit: keyFit(x[0], r) }; out.push({ n: x[0], k: x[0], cat, top: FG_ING.includes(cat) ? "재료" : cat, fit: ev.fit, capBy: capped(ev), star: 1, why: x[3], comp: rule.c || (rule.m ? Object.fromEntries(rule.m.map(k => [k, 1])) : null), rule }) }
   for (const d of FG_DISHES) { const ev = compEval(d.comp, r);
     out.push({ n: d.n, k: d.n, cat: d.role, top: d.cu, fit: ev.fit, capBy: capped(ev), star: 1, comp: d.comp, db: d.db, warn: d.db ? warnsFor(d.db, p, r) : [] }) }
   const fr = p.foodr || {}; for (const o of out) if (fr[o.k] === 1 || fr[o.k] === -1) { o.mine = fr[o.k]; o.fit = fr[o.k]; o.capBy = null }
@@ -2132,7 +2194,7 @@ function fgDetail(o, p, r) {
   const [m, lb, c] = FG_MARK(o.fit), comp = o.comp || GUIDE_COMP[o.n], parts = comp ? compParts(comp, r) : null, db = o.db;
   const grade = !o.star && r.manual8 && ECM_GR[o.k] ? ["✕✕", "✕", "△", "○", "◎"][ECM_GR[o.k][E8.indexOf(r.manual8)] + 2] : null;
   return `<div class="sheet" id="fgDet" style="margin:6px 0"><div class="kv"><b>${esc(o.n)}${o.star ? " ★" : ""}</b><span class="tag ${c}">${m} ${lb}</span></div>
-  ${o.star ? `<p class="mute" style="margin:4px 0">섭생표에 없는 음식이라 아래 재료로 환산했습니다${o.why ? ` (${esc(o.why)})` : ""}.</p>` : `<p class="mute" style="margin:4px 0">8체질 섭생표 항목${grade ? ` · ${esc(r.manual8)}체질 등급 ${grade}` : ""}.</p>`}
+  ${(() => { const b = basisOf({ name: o.n, n: o.n, k: o.k, src: o.db?.src }); return o.star || b.tier > 1 ? `<p class="mute" style="margin:4px 0"><b>근거 ${b.tier}단계 · ${esc(b.t)}</b> — ${esc(b.d)}. <a href="#" id="fgWhy" style="color:var(--acc)">판정 기준 ›</a></p>` : `<p class="mute" style="margin:4px 0">8체질 섭생표 항목${grade ? ` · ${esc(r.manual8)}체질 등급 ${grade}` : ""}.</p>` })()}
   ${parts ? `<div class="fgw">${parts.map(q => { const [mm, , cc] = FG_MARK(q.f); return `<span class="fgi ${cc}${q.star ? " st" : ""}" style="cursor:default">${mm} ${esc(q.n)} ×${q.w}</span>` }).join("")}</div>` : ""}
   ${o.capBy ? `<p class="mute" style="color:var(--bad)">⚠ 다른 재료가 좋아도 피할 재료(${esc(o.capBy.map(k => FBY[k]?.n || k).join(", "))})가 있어 등급을 낮췄습니다. 그 재료를 빼거나 줄이면 나아집니다.</p>` : ""}
   ${(o.warn || []).length ? `<p class="mute" style="color:var(--bad)">⚕ ${esc(o.warn.join(", "))}</p>` : ""}
@@ -2162,6 +2224,7 @@ function FG_BIND() {
   all("[data-fgi]", b => { S.fgSel = S.fgSel === b.dataset.fgi ? null : b.dataset.fgi; keep(); $("#fgDet")?.scrollIntoView({ block: "nearest" }) });
   const q = $("#fgq"); if (q) { let t; q.addEventListener("input", () => { clearTimeout(t); t = setTimeout(() => { S.fgQ = q.value; S.fgSel = null; const pos = q.selectionStart; keep(); const n = $("#fgq"); if (n) { n.focus(); try { n.setSelectionRange(pos, pos) } catch (e) { } } }, 250) }) }
   all("[data-fgr]", b => { const o = [...fgItems(p, r), ...(S.fgAI || [])].find(x => x.n === S.fgSel); if (!o) return; p.foodr = p.foodr || {}; const v = +b.dataset.fgr; if (v) p.foodr[o.k] = v; else delete p.foodr[o.k]; savePerson(p); keep() });
+  $("#fgWhy")?.addEventListener("click", e => { e.preventDefault(); S.setOpen = "basis"; go("settings") });
   $("#fgClose")?.addEventListener("click", () => { S.fgSel = null; keep() });
   all("[data-fgadd]", b => { const o = [...fgItems(p, r), ...(S.fgAI || [])].find(x => x.n === S.fgSel); if (!o?.db) return; const ml = b.dataset.fgadd; S.date = today(); go("meal", { meal: ml, pick: { it: o.db, amt: 1, u: "sv", meal: ml } }) });
   $("#fgAI")?.addEventListener("click", async () => { if (S.fgBusy) return; S.fgBusy = true; keep();
@@ -2172,7 +2235,31 @@ function FG_BIND() {
 // 저장된 AI 판정을 앱 시작 때 음식 목록에 합침
 (() => { try { const saved = JSON.parse(localStorage.getItem("xr_fgai") || "[]"); for (const o of saved) { GUIDE_COMP[o.n] = o.comp; if (o.db && !FOODDB.some(x => x.name === o.n)) FOODDB.push(o.db) } } catch (e) { } })();
 // 검증용 (자동 테스트가 판정 규칙을 직접 확인할 때 씀)
-window.__dbg = () => ({ VISION: typeof VISION !== "undefined" ? VISION : null, parseNutrition: typeof parseNutrition !== "undefined" ? parseNutrition : null, parseMedLabel: typeof parseMedLabel !== "undefined" ? parseMedLabel : null, FOODS, FOODDB, ECM_GR, E8, E8_REF, GUIDE_COMP, FG_DISHES, FG_EXTRA, FG_FIX, FG_EX, fitOf, compFit, compEval, keyFit, w8FromAxes, fit8 });
+window.__dbg = () => ({ fgLOO, catFit, catAvg, judgeItem, basisOf, CAT_SURE, VISION: typeof VISION !== "undefined" ? VISION : null, parseNutrition: typeof parseNutrition !== "undefined" ? parseNutrition : null, parseMedLabel: typeof parseMedLabel !== "undefined" ? parseMedLabel : null, FOODS, FOODDB, ECM_GR, E8, E8_REF, GUIDE_COMP, FG_DISHES, FG_EXTRA, FG_FIX, FG_EX, fitOf, compFit, compEval, keyFit, w8FromAxes, fit8 });
+
+// 설정 › 판정 기준과 근거
+function fgBasisCard() {
+  const L = fgLOO(), pc = (a, b) => b ? Math.round(100 * a / b) + "%" : "—", T = FG_TIER_LB;
+  const rows = Object.entries(L.byType).map(([t, b]) => `<tr><td>${t} <small>(${b.items}개)</small></td><td>${b.shown ? pc(b.shown, b.n) : "표시 안 함"}</td><td>${b.shown ? pc(b.ok, b.shown) : "—"}</td><td>${b.shown ? pc(b.opp, b.shown) : "—"}</td></tr>`).join("");
+  return `<details class="card" id="basisCard" ${S.setOpen === "basis" ? "open" : ""}><summary><b>판정 기준과 근거</b> <span class="mute">섭생표에 없는 음식(★)을 어떻게 판정하는지</span></summary>
+  <p class="mute">이 앱의 모든 체질 판정은 8체질 섭생표(${FOODS.filter(f => ECM_GR[f.k]).length}개 항목)에서 출발합니다. 섭생표에 있는 음식은 표 그대로 보여 주고, 없는 음식만 아래 순서로 판정해 ★를 붙입니다. 어느 단계에서 나온 값인지는 음식을 눌러 보면 '근거 N단계'로 나옵니다.</p>
+  <ol style="padding-left:18px;margin:6px 0">
+  <li><b>1단계 ${T[1]}</b> — 표에 있는 항목은 체질별 등급(◎○△✕✕✕) 그대로.</li>
+  <li><b>2단계 ${T[2]}</b> — 표의 묶음에 속하거나(연어 ∈ 붉은살 생선), 표 재료와 같은 식물·원료인 것(보리차 = 보리, 콩나물 = 콩)은 그 항목의 등급을 그대로. 판단: 8체질은 식물·동물 종류와 기관 작용으로 갈리므로 같은 종류면 같은 반응으로 봅니다. 이 가정은 표만으로는 검증되지 않아 다른 항목과 구분해 둡니다.</li>
+  <li><b>3단계 ${T[3]}</b> — 요리는 표 재료와 비중(주재료 2, 중간 1, 양념 0.2~0.5)으로 계산합니다. 피할 재료는 다른 재료로 상쇄하지 않습니다: 주재료가 피할 재료면 요리도 그 등급을 넘지 못하고, 중간 재료면 최대 '피함', 양념이면 최대 '보통'. 좋은 재료가 섞여 있다고 해로운 재료가 사라지지 않기 때문입니다. 재료 중 가장 약한 근거가 이 요리의 근거 수준이 됩니다.</li>
+  <li><b>4단계 ${T[4]}</b> — 표에도 묶음에도 없는 단일 재료(브로콜리, 양고기, 소주 등)는 같은 식품군 표 항목들의 평균 등급으로 추정합니다. 평균이 뚜렷할 때(절댓값 1 이상)만 ○ 또는 ✕로 표시하고, 아니면 '보통(근거 부족)'입니다. ◎·✕✕는 이 단계에서 쓰지 않습니다.</li>
+  <li><b>5단계 ${T[5]}</b> — 목록에 없는 음식은 AI가 1·2·4단계 재료로 나눈 뒤 3단계 규칙으로 계산합니다. AI는 재료만 나누고 좋고 나쁨은 직접 정하지 않습니다.</li></ol>
+  <p class="mute"><b>늘 우선:</b> 먹어 보고 남긴 '편함·불편' 기록. 내 몸 반응이 모든 단계보다 앞섭니다.</p>
+  <p style="margin:10px 0 4px"><b>4단계 정확도 (이 기기에서 방금 계산)</b></p>
+  <p class="mute" style="margin:0 0 6px">섭생표 항목을 하나씩 가리고 같은 방식으로 맞혀 실제 표 등급과 비교했습니다 (항목 ${Object.values(L.byType).reduce((s, b) => s + b.items, 0)}개 × 8체질 ${L.n}건).</p>
+  <ul style="padding-left:18px;margin:4px 0"><li>표시한 ${L.shown}건(전체의 ${pc(L.shown, L.n)}) 중 <b>방향이 맞은 것 ${pc(L.ok, L.shown)}</b></li><li>정반대로 틀린 것 ${pc(L.opp, L.shown)}, 실제로는 '보통'인 것 ${pc(L.neu, L.shown)}</li><li>나머지 ${pc(L.n - L.shown, L.n)}는 근거 부족이라 판정하지 않고 '보통'으로 둡니다.</li></ul>
+  <table style="width:100%;font-size:13px;border-collapse:collapse"><tr><th align="left">식품군</th><th>표시</th><th>맞음</th><th>정반대</th></tr>${rows}</table>
+  <p class="mute" style="margin:8px 0 0">곡류·과일·잎채소·열매채소·기름·음료는 항목마다 체질 반응이 갈려서 평균으로는 판정하지 않습니다 (표시 안 함).</p>
+  <p style="margin:10px 0 4px"><b>폐기한 방식</b></p>
+  <p class="mute" style="margin:0">'같은 식품군의 비슷한 재료 하나로 대신하기'는 같은 가리기 검사에서 ${pc(L.sub.ok, L.sub.n)}만 맞고 ${pc(L.sub.opp, L.sub.n)}가 정반대여서 쓰지 않습니다 (방금 계산, ${L.sub.n}건).</p>
+  <p style="margin:10px 0 4px"><b>한계</b></p>
+  <ul style="padding-left:18px;margin:4px 0" class="mute"><li>정답으로 삼은 것은 8체질 섭생표뿐입니다. 표 밖 음식의 실제 반응은 표로 검증할 수 없고, 위 정확도는 '표 안 항목을 가렸을 때'의 값입니다.</li><li>★ 판정은 참고용입니다. 먹어 보고 편했는지 불편했는지 기록하면 그 기록이 우선합니다.</li><li>체질을 검사로 정한 경우에는 후보 체질들의 확률로 섞어 계산하므로, 직접 고른 경우보다 '보통'이 많아집니다.</li></ul></details>`
+}
 
 // ===== 식단 추천: 남은 칼로리·단탄지 + 체질 + 질환 + 내 몸 반응 =====
 const REC_CAT = {
