@@ -201,12 +201,12 @@ function mode(){
   const d=dOpen();
   $('mode').textContent=d?'직접 연결됨 — 인터넷 데이터 사용 안 함':Date.now()-cAt<20000?'폰끼리 직접 연결 시도 중…':saver?'직접 연결 안 됨 — 데이터 안 쓰고 기다립니다. 두 폰이 같은 와이파이/핫스팟인지 확인하세요':'중계 서버 경유 — 인터넷 데이터 사용 (파일 크기만큼)';
   $('mode').className='mode '+(d?'dir':Date.now()-cAt<20000?'':saver?'no':'rel');
-  $('ipwrap').classList.toggle('hide',d||!saver||Date.now()-cAt<20000||ls.get('xs-ipfix')==='1');
+  $('ipwrap').classList.toggle('hide',d||!saver||Date.now()-cAt<20000||ipDone);
   $('net').textContent='이번 연결에서 쓴 인터넷 데이터: '+fmt(netBytes);
 }
 /* 브라우저가 폰 내부 주소를 숨겨 직접 연결이 막힐 때: 마이크 권한을 한 번 허용하면 실제 주소를 공개 (소리는 녹음/전송 안 함) */
 $('ipfix').onclick=async()=>{
-  try{const s=await navigator.mediaDevices.getUserMedia({audio:true});s.getTracks().forEach(t=>t.stop());ls.set('xs-ipfix','1');cAt=Date.now();mode()}
+  try{const s=await navigator.mediaDevices.getUserMedia({audio:true});s.getTracks().forEach(t=>t.stop());ipDone=true;skipRound=true;cAt=Date.now();mode()}
   catch(e){$('mode').textContent='마이크 권한이 거절됨 — 설정에서 허용 후 다시 눌러 주세요'}
 };
 setInterval(()=>{if(live){mode();dbg()}},1000);
@@ -276,27 +276,38 @@ let dstep='';
 function dbg(){try{$('dbg').textContent=role+' '+dstep+' | 내 주소: '+cands(pc.localDescription)+' | 상대: '+cands(pc.remoteDescription)+' | ICE: '+pc.iceConnectionState}catch(e){}}
 function closeDirect(){try{dc&&dc.close()}catch(e){}try{pc&&pc.close()}catch(e){}dc=null;pc=null}
 const gathered=p=>new Promise(r=>{if(p.iceGatheringState==='complete')return r();const t=setTimeout(r,4000);p.addEventListener('icegatheringstatechange',()=>{if(p.iceGatheringState==='complete'){clearTimeout(t);r()}})});
-async function getSig(url,g){
-  for(let i=0;i<8&&g===gen;i++){try{const r=await fetch(url,{cache:'no-store'});if(r.ok){const t=await r.text();netBytes+=t.length;return JSON.parse(t)}}catch(e){}await sleep(1000)}
-  throw 0;
+let skipRound=false,ipDone=false;
+/* 신호 주고받기: 같은 주소로 서로 만날 때까지 계속 다시 시도 (순서 어긋남으로 멈추는 문제 방지) */
+async function sigPost(url,body,g){
+  while(g===gen&&live){await visible();try{await post1(url,body);return true}catch(e){await sleep(500)}}
+  return false;
+}
+async function sigGet(url,g){
+  while(g===gen&&live){
+    await visible();
+    try{const r=await fetch(url,{cache:'no-store'});if(r.ok){const t=await r.text();netBytes+=t.length;return JSON.parse(t)}}catch(e){}
+    await sleep(500);
+  }
+  throw new Error('중단');
 }
 async function direct(isHost,g){
   if(!window.RTCPeerConnection)return;
-  for(let k=0;k<40&&g===gen&&live;k++){
-    closeDirect();dstep='#'+k+' 시작';
+  for(let k=0;k<60&&g===gen&&live;k++){
+    closeDirect();skipRound=false;dstep='#'+k+' 시작';
     try{
       pc=new RTCPeerConnection({iceServers:[]});
       if(isHost){wire(pc.createDataChannel('x',{ordered:true}))}else pc.ondatachannel=e=>wire(e.channel);
       if(isHost){
-        dstep='#'+k+' 후보 모으는 중';await pc.setLocalDescription(await pc.createOffer());await gathered(pc);dstep='#'+k+' 신호 올리는 중';
-        await post(P('sig','o'+k),JSON.stringify(pc.localDescription));
-        dstep='#'+k+' 답 기다리는 중';await pc.setRemoteDescription(await getSig(P('sig','a'+k),g));dstep='#'+k+' 연결 대기';
+        dstep='#'+k+' 후보 모으는 중';await pc.setLocalDescription(await pc.createOffer());await gathered(pc);
+        dstep='#'+k+' 신호 올리는 중';if(!await sigPost(P('sig','o'+k),JSON.stringify(pc.localDescription),g))return;
+        dstep='#'+k+' 답 기다리는 중';await pc.setRemoteDescription(await sigGet(P('sig','a'+k),g));
       }else{
-        dstep='#'+k+' 신호 기다리는 중';await pc.setRemoteDescription(await getSig(P('sig','o'+k),g));
-        dstep='#'+k+' 후보 모으는 중';await pc.setLocalDescription(await pc.createAnswer());await gathered(pc);dstep='#'+k+' 답 올리는 중';
-        await post(P('sig','a'+k),JSON.stringify(pc.localDescription));
+        dstep='#'+k+' 신호 기다리는 중';await pc.setRemoteDescription(await sigGet(P('sig','o'+k),g));
+        dstep='#'+k+' 후보 모으는 중';await pc.setLocalDescription(await pc.createAnswer());await gathered(pc);
+        dstep='#'+k+' 답 올리는 중';if(!await sigPost(P('sig','a'+k),JSON.stringify(pc.localDescription),g))return;
       }
-      for(let t=0;t<120&&g===gen&&!dOpen();t++)await sleep(100);
+      dstep='#'+k+' 연결 대기';
+      for(let t=0;t<250&&g===gen&&!dOpen()&&!skipRound&&pc.iceConnectionState!=='failed';t++)await sleep(100);
       if(dOpen()){
         await new Promise(r=>{const c=dc;const f=()=>r();c.addEventListener('close',f);});
         if(g!==gen||!live)return;
