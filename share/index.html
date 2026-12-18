@@ -78,6 +78,7 @@ label.tg input{width:24px;height:24px;accent-color:var(--ac)}
   <div id="mode" class="mode"></div>
   <div class="row" id="ipwrap" style="margin:0 0 12px"><button id="ipfix" type="button">직접 연결 도우미 (마이크 권한 1회 허용)</button></div>
   <p class="small" id="net" style="margin:0 0 12px"></p>
+  <p class="small" id="dbg" style="margin:0 0 12px;word-break:break-all"></p>
   <label class="drop" for="fi"><b>파일 보내기</b><span>음악·사진·영상·문서, 여러 개 한 번에</span></label>
   <input id="fi" type="file" multiple class="hide">
   <label class="tg"><input type="checkbox" id="wl" checked> 화면 자동 꺼짐 막기 (전송 중 끊김 방지)</label>
@@ -208,7 +209,7 @@ $('ipfix').onclick=async()=>{
   try{const s=await navigator.mediaDevices.getUserMedia({audio:true});s.getTracks().forEach(t=>t.stop());ls.set('xs-ipfix','1');cAt=Date.now();mode()}
   catch(e){$('mode').textContent='마이크 권한이 거절됨 — 설정에서 허용 후 다시 눌러 주세요'}
 };
-setInterval(()=>{if(live)mode()},1000);
+setInterval(()=>{if(live){mode();dbg()}},1000);
 function connected(){
   live=true;cAt=Date.now();
   $('start').classList.add('hide');$('room').classList.add('hide');
@@ -270,6 +271,8 @@ async function post(url,body,prog){
   }
 }
 /* ---------- 직접 연결 (같은 와이파이/핫스팟 안에서만, 인터넷 데이터 0) ---------- */
+function cands(d){const o=[];((d&&d.sdp)||'').split('\n').forEach(l=>{const m=l.match(/^a=candidate:\S+ \d+ (\w+) \d+ (\S+) \d+ typ (\w+)/);if(m&&m[1].toLowerCase()==='udp')o.push(m[3]+':'+(m[2].endsWith('.local')?'mdns':m[2]))});return o.join(' ')||'없음'}
+function dbg(){try{$('dbg').textContent='내 주소: '+cands(pc.localDescription)+' | 상대: '+cands(pc.remoteDescription)+' | ICE: '+pc.iceConnectionState}catch(e){}}
 function closeDirect(){try{dc&&dc.close()}catch(e){}try{pc&&pc.close()}catch(e){}dc=null;pc=null}
 const gathered=p=>new Promise(r=>{if(p.iceGatheringState==='complete')return r();const t=setTimeout(r,4000);p.addEventListener('icegatheringstatechange',()=>{if(p.iceGatheringState==='complete'){clearTimeout(t);r()}})});
 async function getSig(url,g){
