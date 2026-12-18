@@ -76,6 +76,7 @@ label.tg input{width:24px;height:24px;accent-color:var(--ac)}
     <button id="m-any" type="button">어디서나<small>데이터 사용</small></button>
   </div>
   <div id="mode" class="mode"></div>
+  <div class="row" id="ipwrap" style="margin:0 0 12px"><button id="ipfix" type="button">직접 연결 도우미 (마이크 권한 1회 허용)</button></div>
   <p class="small" id="net" style="margin:0 0 12px"></p>
   <label class="drop" for="fi"><b>파일 보내기</b><span>음악·사진·영상·문서, 여러 개 한 번에</span></label>
   <input id="fi" type="file" multiple class="hide">
@@ -199,8 +200,14 @@ function mode(){
   const d=dOpen();
   $('mode').textContent=d?'직접 연결됨 — 인터넷 데이터 사용 안 함':Date.now()-cAt<20000?'폰끼리 직접 연결 시도 중…':saver?'직접 연결 안 됨 — 데이터 안 쓰고 기다립니다. 두 폰이 같은 와이파이/핫스팟인지 확인하세요':'중계 서버 경유 — 인터넷 데이터 사용 (파일 크기만큼)';
   $('mode').className='mode '+(d?'dir':Date.now()-cAt<20000?'':saver?'no':'rel');
+  $('ipwrap').classList.toggle('hide',d||!saver||Date.now()-cAt<20000||ls.get('xs-ipfix')==='1');
   $('net').textContent='이번 연결에서 쓴 인터넷 데이터: '+fmt(netBytes);
 }
+/* 브라우저가 폰 내부 주소를 숨겨 직접 연결이 막힐 때: 마이크 권한을 한 번 허용하면 실제 주소를 공개 (소리는 녹음/전송 안 함) */
+$('ipfix').onclick=async()=>{
+  try{const s=await navigator.mediaDevices.getUserMedia({audio:true});s.getTracks().forEach(t=>t.stop());ls.set('xs-ipfix','1');cAt=Date.now();mode()}
+  catch(e){$('mode').textContent='마이크 권한이 거절됨 — 설정에서 허용 후 다시 눌러 주세요'}
+};
 setInterval(()=>{if(live)mode()},1000);
 function connected(){
   live=true;cAt=Date.now();
