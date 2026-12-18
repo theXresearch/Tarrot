@@ -272,7 +272,8 @@ async function post(url,body,prog){
 }
 /* ---------- 직접 연결 (같은 와이파이/핫스팟 안에서만, 인터넷 데이터 0) ---------- */
 function cands(d){const o=[];((d&&d.sdp)||'').split('\n').forEach(l=>{const m=l.match(/^a=candidate:\S+ \d+ (\w+) \d+ (\S+) \d+ typ (\w+)/);if(m&&m[1].toLowerCase()==='udp')o.push(m[3]+':'+(m[2].endsWith('.local')?'mdns':m[2]))});return o.join(' ')||'없음'}
-function dbg(){try{$('dbg').textContent='내 주소: '+cands(pc.localDescription)+' | 상대: '+cands(pc.remoteDescription)+' | ICE: '+pc.iceConnectionState}catch(e){}}
+let dstep='';
+function dbg(){try{$('dbg').textContent=role+' '+dstep+' | 내 주소: '+cands(pc.localDescription)+' | 상대: '+cands(pc.remoteDescription)+' | ICE: '+pc.iceConnectionState}catch(e){}}
 function closeDirect(){try{dc&&dc.close()}catch(e){}try{pc&&pc.close()}catch(e){}dc=null;pc=null}
 const gathered=p=>new Promise(r=>{if(p.iceGatheringState==='complete')return r();const t=setTimeout(r,4000);p.addEventListener('icegatheringstatechange',()=>{if(p.iceGatheringState==='complete'){clearTimeout(t);r()}})});
 async function getSig(url,g){
@@ -282,17 +283,17 @@ async function getSig(url,g){
 async function direct(isHost,g){
   if(!window.RTCPeerConnection)return;
   for(let k=0;k<40&&g===gen&&live;k++){
-    closeDirect();
+    closeDirect();dstep='#'+k+' 시작';
     try{
       pc=new RTCPeerConnection({iceServers:[]});
       if(isHost){wire(pc.createDataChannel('x',{ordered:true}))}else pc.ondatachannel=e=>wire(e.channel);
       if(isHost){
-        await pc.setLocalDescription(await pc.createOffer());await gathered(pc);
+        dstep='#'+k+' 후보 모으는 중';await pc.setLocalDescription(await pc.createOffer());await gathered(pc);dstep='#'+k+' 신호 올리는 중';
         await post(P('sig','o'+k),JSON.stringify(pc.localDescription));
-        await pc.setRemoteDescription(await getSig(P('sig','a'+k),g));
+        dstep='#'+k+' 답 기다리는 중';await pc.setRemoteDescription(await getSig(P('sig','a'+k),g));dstep='#'+k+' 연결 대기';
       }else{
-        await pc.setRemoteDescription(await getSig(P('sig','o'+k),g));
-        await pc.setLocalDescription(await pc.createAnswer());await gathered(pc);
+        dstep='#'+k+' 신호 기다리는 중';await pc.setRemoteDescription(await getSig(P('sig','o'+k),g));
+        dstep='#'+k+' 후보 모으는 중';await pc.setLocalDescription(await pc.createAnswer());await gathered(pc);dstep='#'+k+' 답 올리는 중';
         await post(P('sig','a'+k),JSON.stringify(pc.localDescription));
       }
       for(let t=0;t<120&&g===gen&&!dOpen();t++)await sleep(100);
@@ -300,7 +301,7 @@ async function direct(isHost,g){
         await new Promise(r=>{const c=dc;const f=()=>r();c.addEventListener('close',f);});
         if(g!==gen||!live)return;
       }
-    }catch(e){await sleep(1000)}
+    }catch(e){dstep='#'+k+' 오류 '+(e&&e.message||e);await sleep(1000)}
     await visible();
   }
 }
