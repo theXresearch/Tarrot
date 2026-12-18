@@ -277,34 +277,54 @@ function dbg(){try{$('dbg').textContent=role+' '+dstep+' | 내 주소: '+cands(p
 function closeDirect(){try{dc&&dc.close()}catch(e){}try{pc&&pc.close()}catch(e){}dc=null;pc=null}
 const gathered=p=>new Promise(r=>{if(p.iceGatheringState==='complete')return r();const t=setTimeout(r,4000);p.addEventListener('icegatheringstatechange',()=>{if(p.iceGatheringState==='complete'){clearTimeout(t);r()}})});
 let skipRound=false,ipDone=false;
-/* 신호 주고받기: 같은 주소로 서로 만날 때까지 계속 다시 시도 (순서 어긋남으로 멈추는 문제 방지) */
-async function sigPost(url,body,g){
-  while(g===gen&&live){await visible();try{await post1(url,body);return true}catch(e){await sleep(500)}}
-  return false;
-}
-async function sigGet(url,g){
-  while(g===gen&&live){
+/* 신호 주고받기: 번호(k)가 조금 어긋나도 만나도록, 받는 쪽은 여러 번호를 동시에 기다리고 시간이 지나면 포기 */
+async function sigPost(url,body,g,ac){
+  while(g===gen&&live&&!ac.signal.aborted){
     await visible();
-    try{const r=await fetch(url,{cache:'no-store'});if(r.ok){const t=await r.text();netBytes+=t.length;return JSON.parse(t)}}catch(e){}
+    try{const r=await fetch(url,{method:'POST',body,headers:{'Content-Type':'text/plain'},signal:ac.signal});if(r.ok){netBytes+=body.length;return true}}catch(e){if(ac.signal.aborted)return false}
     await sleep(500);
   }
-  throw new Error('중단');
+  return false;
+}
+async function sigGetAny(urls,g,ms){
+  const ac=new AbortController();const tm=setTimeout(()=>ac.abort(),ms);
+  const one=async i=>{
+    while(g===gen&&live&&!ac.signal.aborted){
+      await visible();
+      try{const r=await fetch(urls[i],{cache:'no-store',signal:ac.signal});if(r.ok){const t=await r.text();netBytes+=t.length;return {i,v:JSON.parse(t)}}}catch(e){if(ac.signal.aborted)return null}
+      await sleep(500);
+    }
+    return null;
+  };
+  const res=await new Promise(ok=>{let n=urls.length;urls.forEach((u,i)=>one(i).then(r=>{if(r)ok(r);else if(--n===0)ok(null)}))});
+  clearTimeout(tm);ac.abort();return res;
 }
 async function direct(isHost,g){
   if(!window.RTCPeerConnection)return;
-  for(let k=0;k<60&&g===gen&&live;k++){
-    closeDirect();skipRound=false;dstep='#'+k+' 시작';
+  let k=0,base=0;
+  for(let n=0;n<80&&g===gen&&live;n++){
+    closeDirect();skipRound=false;dstep='#'+(isHost?k:base)+' 시작';
+    const pac=new AbortController();
     try{
       pc=new RTCPeerConnection({iceServers:[]});
       if(isHost){wire(pc.createDataChannel('x',{ordered:true}))}else pc.ondatachannel=e=>wire(e.channel);
       if(isHost){
         dstep='#'+k+' 후보 모으는 중';await pc.setLocalDescription(await pc.createOffer());await gathered(pc);
-        dstep='#'+k+' 신호 올리는 중';if(!await sigPost(P('sig','o'+k),JSON.stringify(pc.localDescription),g))return;
-        dstep='#'+k+' 답 기다리는 중';await pc.setRemoteDescription(await sigGet(P('sig','a'+k),g));
+        dstep='#'+k+' 답 기다리는 중';
+        sigPost(P('sig','o'+k),JSON.stringify(pc.localDescription),g,pac);
+        const r=await sigGetAny([P('sig','a'+k)],g,25000);
+        pac.abort();
+        if(!r){k++;continue}
+        await pc.setRemoteDescription(r.v);
       }else{
-        dstep='#'+k+' 신호 기다리는 중';await pc.setRemoteDescription(await sigGet(P('sig','o'+k),g));
-        dstep='#'+k+' 후보 모으는 중';await pc.setLocalDescription(await pc.createAnswer());await gathered(pc);
-        dstep='#'+k+' 답 올리는 중';if(!await sigPost(P('sig','a'+k),JSON.stringify(pc.localDescription),g))return;
+        dstep='#'+base+'부터 신호 기다리는 중';
+        const r=await sigGetAny([0,1,2,3,4].map(j=>P('sig','o'+(base+j))),g,25000);
+        if(!r)continue;
+        k=base+r.i;dstep='#'+k+' 후보 모으는 중';
+        await pc.setRemoteDescription(r.v);await pc.setLocalDescription(await pc.createAnswer());await gathered(pc);
+        dstep='#'+k+' 답 올리는 중';
+        sigPost(P('sig','a'+k),JSON.stringify(pc.localDescription),g,pac);
+        base=k+1;
       }
       dstep='#'+k+' 연결 대기';
       for(let t=0;t<250&&g===gen&&!dOpen()&&!skipRound&&pc.iceConnectionState!=='failed';t++)await sleep(100);
@@ -313,6 +333,8 @@ async function direct(isHost,g){
         if(g!==gen||!live)return;
       }
     }catch(e){dstep='#'+k+' 오류 '+(e&&e.message||e);await sleep(1000)}
+    pac.abort();
+    if(isHost)k++;
     await visible();
   }
 }
