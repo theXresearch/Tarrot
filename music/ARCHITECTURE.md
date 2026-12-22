@@ -15,7 +15,8 @@
 | online.js | MusicBrainz and Cover Art Archive |
 | video.js | Music videos: the audio element keeps time, a muted video element follows it; captions, full screen, thumbnails |
 | drive.js, gdrive.html | Google Drive browse and download (user's own OAuth Client ID, read-only scope, 8 MB verified pieces, resume) |
-| lyrics.js | Lyrics: search and matching (LRCLIB), background run, timing, review, editing |
+| lyrics.js | Lyrics: search and matching (LRCLIB), background run, timing, review, editing, AI check queue (`Listen`) |
+| listen-worker.js, ai/listen/ | Whisper base: scores known lyric lines against the sound, finds the time shift |
 | radio.js | Radio tab: own stations, recent, search by region and genre (Radio Browser) |
 | inspect.js | Looks inside MP4/MOV: protection, codec, damaged data. Explains why a video can't play |
 | check.js, check-worker.js | File check: content hashes, container walk, damage, silence, loudness, Chromaprint matching |
@@ -59,10 +60,13 @@
 31. Lyrics are saved automatically only if title and artist both match. Timing is used only if the length agrees within 3 s; otherwise the words are shown untimed (`loose`) until the user matches a line. The same words can't prove both title and artist.
 32. There is no stored work list for lyrics. `Ly.left()` works out what is left from the songs, so an interrupted run always continues. A search that fails changes nothing.
 33. LRCLIB: one request at a time, 300 ms apart, `Retry-After` is respected, the `Lrclib-Client` header names the app.
+34. The lyrics AI never writes words down. Free transcription of Korean singing was 61 to 109% wrong (Whisper base, 6 songs), while scoring known lines separated right from wrong lyrics in every song over 2 minutes. A match needs at least 7 lines that agree on one shift within 0.5 s, and 60% of the lines tested. Right lyrics reached 61% or more, wrong ones 41% or less (35 wrong pairs). Songs under a minute can stay undecided.
+35. The AI check runs in its own worker, one song at a time, only while the app is on the screen (iOS ends apps that compute in the background). `lycur` marks the song in work, so a crash skips it. Results are kept in `ly.ai` with a version.
+36. The worker uses the runtime that already works on the user's iPhone (ONNX Runtime Web 1.18). transformers.js supplies only the tokenizer and the sound features; its own runtime settings point to a CDN, so always overwrite `wasmPaths`. Build: esbuild with onnxruntime-web replaced by a stub that has a plain Tensor class.
 
 ## Lyrics roadmap
-- 6.2: a speech model (Whisper base, about 77 MB) listens to one minute, confirms uncertain matches and finds the time shift for `loose` lyrics. In a PC test on 4 songs, 3 right lyrics matched 72 to 78%, wrong ones 9% or less.
-- 6.3: writing missing lyrics with a larger model, only if 6.2 is accurate enough for Korean songs on the iPhone. Results are marked as AI and never replace found lyrics.
+- Writing missing lyrics from the sound is not planned with the current models: Whisper small was still 33 to 82% wrong on Korean singing.
+- Timing for lyrics without times could use the same line scores over the whole song.
 
 ## Open items
 - No gapless playback. Changing the source at the end of a song leaves a short gap.
