@@ -1,5 +1,5 @@
 // X Music: 앱 화면만 캐시한다. 음악 파일은 IndexedDB에 있으며 여기서 다루지 않는다.
-const C="xmusic-v1",FILES=["./","tags.js","app.js","manifest.json","icon-180.png","icon-192.png","icon-512.png"];
+const C="xmusic-v2",FILES=["./","tags.js","app.js","manifest.json","icon-180.png","icon-192.png","icon-512.png"];
 self.addEventListener("install",e=>e.waitUntil(caches.open(C).then(c=>c.addAll(FILES.map(f=>new Request(f,{cache:"reload"})))).then(()=>self.skipWaiting())));
 self.addEventListener("activate",e=>e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k.startsWith("xmusic-")&&k!==C).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
 // 저장본을 먼저 보여주므로 인터넷이 없어도 열린다. 새 버전은 C 값을 올려 배포한다.
