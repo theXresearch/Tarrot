@@ -1,5 +1,5 @@
 "use strict";
-const VER="1.3";
+const VER="1.4";
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const I={note:'<svg viewBox="0 0 24 24"><path d="M9 4v10.6A3.5 3.5 0 1 0 11 18V8h7V4z"/></svg>',play:'<svg viewBox="0 0 24 24"><path d="M7 4v16l13-8z"/></svg>',pause:'<svg viewBox="0 0 24 24"><path d="M6 4h4v16H6zm8 0h4v16h-4z"/></svg>',next:'<svg viewBox="0 0 24 24"><path d="M4 5v14l10-7zm11 0h3v14h-3z"/></svg>',prev:'<svg viewBox="0 0 24 24"><path d="M20 5v14l-10-7zM6 5h3v14H6z"/></svg>',
@@ -20,16 +20,22 @@ async function putChunks(id,f){const n=Math.ceil(f.size/CH);for(let i=0;i<n;i++)
 const mime=(name,t)=>MIME[(name.split(".").pop()||"").toLowerCase()]||t||"audio/mpeg";
 // 확장자와 실제 내용이 다른 파일이 많다(.mp3인데 속은 m4a나 webm). 앞부분을 보고 진짜 형식을 정한다
 function sniff(b){const s=String.fromCharCode(...b.subarray(0,12));if(s.slice(4,8)==="ftyp")return"audio/mp4";if(b[0]===0x1a&&b[1]===0x45&&b[2]===0xdf)return"audio/webm";if(s.startsWith("OggS"))return"audio/ogg";if(s.startsWith("fLaC"))return"audio/flac";if(s.startsWith("RIFF"))return"audio/wav";if(s.startsWith("FORM"))return"audio/aiff";if(s.startsWith("caff"))return"audio/x-caf";if(s.startsWith("ID3"))return"audio/mpeg";if(b[0]===255&&(b[1]&0xf6)===0xf0)return"audio/aac";if(b[0]===255&&(b[1]&0xe0)===0xe0)return"audio/mpeg";return""}
-async function readFile(id){const b=await rawFile(id),t=T.get(id);const ty=t&&t.mt||sniff(new Uint8Array(await b.slice(0,12).arrayBuffer()))||b.type;return ty===b.type?b:b.slice(0,b.size,ty)}
+async function readFile(id,from,to){const b=await rawFile(id,from,to),t=T.get(id);if(from)return b;const ty=t&&t.mt||sniff(new Uint8Array(await b.slice(0,12).arrayBuffer()))||b.type;return ty===b.type?b:b.slice(0,b.size,ty)}
 const probe=u=>new Promise(ok=>{const a=new Audio();let tm;const end=v=>{clearTimeout(tm);a.onloadedmetadata=a.onerror=null;a.removeAttribute("src");a.load();ok(v)};tm=setTimeout(()=>end("wait"),12e3);a.preload="metadata";a.muted=true;a.onloadedmetadata=()=>end(a.duration>0?"ok":"bad");a.onerror=()=>end("bad");a.src=u});
 // 재생되는 형식을 찾아 적어 둔다. 끝내 안 되면 t.bad로 표시해 자동 재생에서 뺀다
-async function check(t){const b=await rawFile(t.id),hd=new Uint8Array(await b.slice(0,12).arrayBuffer()),real=sniff(hd);let slow=false;
- for(const ty of new Set([real||b.type,b.type,"audio/mp4","video/mp4","audio/webm","video/webm","audio/mpeg"])){const u=URL.createObjectURL(b.slice(0,b.size,ty)),v=await probe(u);URL.revokeObjectURL(u);if(v==="ok"){t.mt=ty;t.chk=1;delete t.bad;await save(t);if(ty!==mime(t.file,""))log(`형식 바로잡음: ${t.title} (${ty})`);return true}if(v==="wait"){slow=true;break}}
- if(slow){log("점검 보류: "+t.title);return null}t.bad=(real||"알 수 없는 형식")+" "+[...hd.slice(0,8)].map(x=>x.toString(16).padStart(2,"0")).join("");t.chk=1;await save(t);log("재생할 수 없는 파일: "+t.title+" ("+t.bad+")");return false}
-let checking=false;async function checkAll(){if(checking)return;checking=true;let bad=0;try{for(const t of[...T.values()]){if(t.chk||!T.has(t.id))continue;while(document.hidden||importing)await nap(1500);try{if(await check(t)===false)bad++}catch(e){log("점검 실패: "+t.title+" "+e.name)}await nap(20)}}finally{checking=false}if(bad){toast(`재생할 수 없는 파일 ${bad}개를 찾았습니다. 정리함에서 확인하세요`);prepare();if(tab==="home"&&!sub&&!running)render()}}
-async function rawFile(id){const h=await get("files",id);if(!h)throw new Error("파일 없음");const ty=mime(T.get(id)?.file||"",h.type);
- if(h instanceof Blob)return new Blob([await h.arrayBuffer()],{type:ty});
- const a=await rq(db.transaction("files").objectStore("files").getAll(IDBKeyRange.bound(id+"#",id+"#~")));if(a.length!==h.n)throw new Error("조각 부족");return new Blob(a,{type:ty})}
+async function check(t){const b=await rawFile(t.id,0,CH),hd=new Uint8Array(await b.slice(0,12).arrayBuffer()),real=sniff(hd),part=t.size>CH;const fix=async ty=>{t.mt=ty;t.chk=1;delete t.bad;await save(t);if(ty!==mime(t.file,""))log(`형식 바로잡음: ${t.title} (${ty})`);return true};
+ // 앞 2MB만으로 확인한다. m4a는 목차가 뒤에 있을 수 있어 잘린 채로는 판단하지 않고 형식만 바로잡는다
+ if(part&&real==="audio/mp4")return fix(real);
+ for(const ty of new Set([real||b.type,b.type,"audio/mp4","audio/webm","audio/mpeg"])){const u=URL.createObjectURL(b.slice(0,b.size,ty)),v=await probe(u);URL.revokeObjectURL(u);if(v==="ok")return fix(ty);if(v==="wait"){log("점검 보류: "+t.title);return null}}
+ if(part&&real)return fix(real);
+ t.bad=(real||"알 수 없는 형식")+" "+[...hd.slice(0,8)].map(x=>x.toString(16).padStart(2,"0")).join("");t.chk=1;await save(t);log("재생할 수 없는 파일: "+t.title+" ("+t.bad+")");return false}
+let checking=false;async function checkAll(){if(checking)return;checking=true;let bad=0;try{for(const t of[...T.values()]){if(t.chk||!T.has(t.id))continue;while(document.hidden||importing||running||!au.paused)await nap(2000);kv.set("chkcur",t.id);try{if(await check(t)===false)bad++}catch(e){log("점검 실패: "+t.title+" "+e.name)}kv.set("chkcur",null);await nap(400)}}finally{checking=false}if(bad){toast(`재생할 수 없는 파일 ${bad}개를 찾았습니다. 정리함에서 확인하세요`);prepare();if(tab==="home"&&!sub&&!running)render()}}
+// 한 번에 2MB만 메모리에 올리고 바로 놓아준다. 통째로 읽으면 iPhone이 앱을 꺼 버린다
+const free=b=>{try{if(b.transfer)b.transfer(0)}catch(e){}};
+async function piece(id,i){const b=await get("files",ck(id,i));if(!b)throw new Error("조각 부족");const o=new Blob([b]);free(b);return o}
+async function rawFile(id,from=0,to=1/0){const h=await get("files",id);if(!h)throw new Error("파일 없음");const ty=mime(T.get(id)?.file||"",h.type||"");
+ if(h instanceof Blob)return h.slice(from,Math.min(to,h.size),ty);
+ const a=[],i0=Math.floor(from/CH),i1=Math.min(h.n,Math.ceil(to/CH));for(let i=i0;i<i1;i++){a.push(await piece(id,i));if(i%4===3)await new Promise(r=>setTimeout(r,8))}const b=new Blob(a,{type:ty});return from%CH||to<i1*CH?b.slice(from%CH,Math.min(b.size,to-i0*CH),ty):b}
 let left=0;async function upgrade(){const ids=[];for(const id of[...T.keys(),...Tr.keys()])try{if(await get("files",id)instanceof Blob)ids.push(id)}catch(e){}
  left=ids.length;if(!left)return;log("저장 방식 변환 시작 "+left+"곡");
  for(const id of ids){while(document.hidden)await new Promise(r=>setTimeout(r,1500));if(!T.has(id)&&!Tr.has(id)){left--;continue}
@@ -90,12 +96,12 @@ let holding=false,broken=false;function hold(){if(holding)return Promise.resolve
 const nap=ms=>new Promise(r=>setTimeout(r,ms));
 const cur=()=>T.get(curId);
 function peek(d,i=P.i){const n=P.q.length;if(!n)return-1;let j=i;for(let k=0;k<n;k++){j+=d;if(j>=n){if(P.repeat==="off")return-1;j=0}if(j<0){if(P.repeat==="off")return 0;j=n-1}const t=T.get(P.q[j]);if(!t||!t.bad)return j}return-1}
-let gen=0;async function prepare(){if(!curId)return;const g=++gen,keep=[curId];let sum=0;for(const d of[1,2,-1]){const j=d===2?(peek(1)<0?-1:peek(1,peek(1))):peek(d);const id=P.q[j];if(j<0||!id||keep.includes(id))continue;sum+=T.get(id)?.size||0;if(d!==1&&sum>12e7)continue;keep.push(id)}
+let gen=0;async function prepare(){if(!curId)return;const g=++gen,keep=[curId];let sum=0;for(const d of[1,2,-1]){const j=d===2?(peek(1)<0?-1:peek(1,peek(1))):peek(d);const id=P.q[j];if(j<0||!id||keep.includes(id))continue;sum+=T.get(id)?.size||0;if(d===1?sum+(cur()?.size||0)>15e7:sum>5e7)continue;keep.push(id)}
  for(const id of[...urls.keys()])if(!keep.includes(id))drop(id);
  for(const id of keep){if(g!==gen)return;try{await url(id)}catch(e){log("미리 읽기 실패 "+(T.get(id)?.title||"")+" "+e.name)}}}
 const logs=kv.get("log",[]);function log(s){logs.push(new Date().toLocaleString("ko-KR",{month:"numeric",day:"numeric",hour:"numeric",minute:"2-digit",second:"2-digit"})+(document.hidden?" [잠금/백그라운드] ":" ")+s);if(logs.length>80)logs.splice(0,logs.length-80);kv.set("log",logs)}
 const why=()=>au.error?` (${au.error.code} ${au.error.message||""})`:"";
-function start(id,u,play,at,again){const auto=play==="auto",my=tok;holding=false;curId=id;counted=false;last=0;want=!!play;au.pause();au.src=u;au.loop=true;au.defaultPlaybackRate=au.playbackRate=P.rate;
+function start(id,u,play,at,again){const auto=play==="auto",my=tok;holding=false;lazy=false;curId=id;counted=false;last=0;want=!!play;au.pause();au.src=u;au.loop=true;au.defaultPlaybackRate=au.playbackRate=P.rate;
  if(at)au.addEventListener("loadedmetadata",()=>{if(curId!==id||holding)return;manual=Date.now();au.currentTime=at},{once:true});
  if(play){const p=au.play();if(p)p.then(()=>{fails=0;broken=false;if(auto)log("자동 재생 성공: "+T.get(id)?.title)}).catch(async e=>{if(e.name==="AbortError"||my!==tok)return;log("재생 실패: "+T.get(id)?.title+" "+e.name+why());
   if(e.name!=="NotSupportedError"){broken=document.hidden;want=broken;paint();return}
@@ -110,7 +116,7 @@ async function jump(j,play=true,at=0){if(j<0||j>=P.q.length)return;const id=P.q[
 function go(d,auto){if(d<0&&!auto&&au.currentTime>3){seek(0);return}const j=peek(d);if(j<0){stopEnd();return}if(P.q.length===1&&!auto){seek(0);if(want)au.play();return}jump(j,auto?"auto":true)}
 function stopEnd(){want=false;au.pause();seek(0);paint()}
 function ended(){const t=cur();if(P.sleepEnd){P.sleepEnd=false;log("타이머 종료");return stopEnd()}if(P.repeat==="one"||P.q.length===1&&P.repeat==="all"){counted=false;last=0;if(au.paused)au.play();return}go(1,true)}
-function seek(s){manual=Date.now();last=s;au.currentTime=s;pos()}
+function seek(s){if(lazy){resume=s;return tick()}manual=Date.now();last=s;au.currentTime=s;pos()}
 au.addEventListener("seeking",()=>{if(holding)return;const to=au.currentTime;if(Date.now()-manual>700&&last>3&&to<1.5&&last-to>2&&au.duration-last<3){last=to;ended()}else last=to});
 au.addEventListener("ended",()=>{if(!holding)ended()});
 au.addEventListener("timeupdate",()=>{if(au.seeking||holding)return;const c=au.currentTime;last=c;
@@ -120,7 +126,8 @@ au.addEventListener("timeupdate",()=>{if(au.seeking||holding)return;const c=au.c
 au.addEventListener("loadedmetadata",()=>{const t=cur();if(holding)return;if(t&&isFinite(au.duration)&&Math.abs((t.dur||0)-au.duration)>1){t.dur=au.duration;save(t)}pos();tick()});
 au.addEventListener("playing",()=>{hands();pos();paint()});
 au.addEventListener("play",paint);au.addEventListener("pause",()=>{if(holding)return;if(!au.seeking)pos();paint();kv.set("pos",au.currentTime)});
-function toggle(){if(!curId)return;if(au.paused){want=true;au.play().catch(e=>{log("다시 재생 실패 "+e.name);jump(P.i,true,last)})}else{want=false;au.pause()}}
+let resume=0,lazy=false;function wake(){lazy=false;jump(P.i,true,resume)}
+function toggle(){if(!curId)return;if(lazy)return wake();if(au.paused){want=true;au.play().catch(e=>{log("다시 재생 실패 "+e.name);jump(P.i,true,last)})}else{want=false;au.pause()}}
 const MS=navigator.mediaSession;
 function hands(){if(!MS)return;const H={play:()=>{want=true;au.play().catch(e=>log("잠금 화면 재생 실패 "+e.name))},pause:()=>{want=false;au.pause()},nexttrack:()=>{log("다음 버튼");go(1)},previoustrack:()=>{log("이전 버튼");go(-1)},seekto:d=>seek(d.seekTime),seekbackward:null,seekforward:null};for(const k in H)try{MS.setActionHandler(k,H[k])}catch(e){}}
 function pos(){if(!MS||holding)return;try{if(isFinite(au.duration)&&au.duration>0)MS.setPositionState({duration:au.duration,position:Math.min(au.currentTime,au.duration),playbackRate:P.rate})}catch(e){}try{MS.playbackState=au.paused?"paused":"playing"}catch(e){}}
@@ -191,12 +198,12 @@ function paint(){const t=cur();$("#mini").hidden=!t;if(!t)return;const pl=!au.pa
  $('[data-a=speed]').textContent=P.rate+"x";$('[data-a=speed]').classList.toggle("act",P.rate!==1);$('[data-a=sleep]').classList.toggle("act",!!(P.sleep||P.sleepEnd));
  $("#mini b").textContent=$("#np .ti b").textContent=t.title;$("#mini small").textContent=t.artist||"알 수 없는 가수";$("#np .ti span").textContent=[t.artist||"알 수 없는 가수",t.album].filter(Boolean).join(", ");
  paintArt($("#mini .art"),t.art);paintArt($("#cover"),t.art);$$(".row[data-id]").forEach(e=>e.classList.toggle("on",e.dataset.id===curId));if(lyId!==t.id)lyrics();tick()}
-function tick(){if(holding)return;const d=au.duration||cur()?.dur||0,c=au.currentTime,p=d?c/d:0;$("#mp").style.width=p*100+"%";if(!$("#np").classList.contains("open"))return;if(!drag){$("#sk").value=p*1000;$("#sk").style.setProperty("--p",p*100+"%");$("#t0").textContent=fmt(c)}$("#t1").textContent="-"+fmt(d-c);
+function tick(){if(holding)return;const d=au.duration||cur()?.dur||0,c=lazy?resume:au.currentTime,p=d?c/d:0;$("#mp").style.width=p*100+"%";if(!$("#np").classList.contains("open"))return;if(!drag){$("#sk").value=p*1000;$("#sk").style.setProperty("--p",p*100+"%");$("#t0").textContent=fmt(c)}$("#t1").textContent="-"+fmt(d-c);
  if(lyOn&&lyT.length){let i=-1;while(i+1<lyT.length&&lyT[i+1][0]<=c+.2)i++;const ps=$$("#lyr p");if(ps[i]&&!ps[i].classList.contains("on")){ps.forEach(x=>x.classList.remove("on"));ps[i].classList.add("on");$("#lyr").scrollTo({top:ps[i].offsetTop-$("#lyr").offsetTop-$("#lyr").clientHeight/3,behavior:"smooth"})}}}
 function lyrics(){const t=cur(),e=$("#lyr");$("#cover").hidden=lyOn;e.hidden=!lyOn;$('[data-a=lyrics]').classList.toggle("act",lyOn);if(!t)return;lyId=t.id;lyT=t.lyrics?parseLrc(t.lyrics):[];e.classList.toggle("plain",!lyT.length);e.scrollTop=0;
  if(lyT.length)e.innerHTML=lyT.map((l,i)=>`<p data-i="${i}">${esc(l[1])||"&nbsp;"}</p>`).join("");else if(t.lyrics)e.textContent=t.lyrics;else{e.innerHTML=`가사가 없습니다.<button class="btn" id="fl">인터넷에서 가사 찾기</button><small>제목과 가수 이름만 LRCLIB로 보냅니다. 음악 파일은 보내지 않습니다.</small>`;$("#fl").onclick=()=>findLyrics(t)}}
 $("#lyr").onclick=e=>{const p=e.target.closest("[data-i]");if(p)seek(lyT[p.dataset.i][0])};
-$("#sk").oninput=e=>{drag=true;const v=e.target.value/1000;e.target.style.setProperty("--p",v*100+"%");$("#t0").textContent=fmt(v*(au.duration||0))};$("#sk").onchange=e=>{drag=false;if(au.duration)seek(Math.min(e.target.value/1000*au.duration,au.duration-.5))};
+$("#sk").oninput=e=>{drag=true;const v=e.target.value/1000;e.target.style.setProperty("--p",v*100+"%");$("#t0").textContent=fmt(v*(au.duration||cur()?.dur||0))};$("#sk").onchange=e=>{drag=false;const d=au.duration||cur()?.dur;if(d)seek(Math.min(e.target.value/1000*d,d-.5))};
 /* ---------- 설정 ---------- */
 $("#set").onclick=async()=>{let est={},per=false;try{est=await navigator.storage.estimate();per=await navigator.storage.persisted()}catch(e){}const sz=[...T.values()].reduce((a,t)=>a+t.size,0);
  const d=sheet(`<h3>설정</h3><div class="li"><span>저장된 음악</span><small>${T.size}곡, ${mb(sz)}</small></div>${est.quota?`<div class="li"><span>사용 가능한 공간</span><small>약 ${mb(est.quota-est.usage)}</small></div>`:""}<div class="li"><span>자동 삭제 방지</span><small>${per?"켜짐":"iPhone이 허용하지 않음"}</small></div>${left?`<div class="li"><span>저장 방식 변환</span><small>${left}곡 남음</small></div>`:""}<button class="li" data-x="t"><span>최근 삭제한 곡</span><small>${Tr.size}곡</small></button><button class="li" data-x="b"><span>백업 저장</span><small>목록, 좋아요, 가사, AI 분류</small></button><button class="li" data-x="r"><span>백업 불러오기</span></button><button class="li" data-x="l"><span>재생 기록</span><small>잠금 화면 문제 확인용</small></button><p>홈 화면에서 이 앱을 지우면 앱 안의 음악도 함께 지워집니다. 원본은 따로 보관하세요.</p><p>X Music ${VER}</p><button class="btn d" data-x="d">모든 곡 삭제</button><button class="btn" data-x="c">닫기</button>`);
@@ -205,11 +212,12 @@ $("#set").onclick=async()=>{let est={},per=false;try{est=await navigator.storage
 /* ---------- 시작 ---------- */
 (async()=>{const ios=/iPhone|iPad|iPod/.test(navigator.userAgent),app=navigator.standalone||matchMedia("(display-mode:standalone)").matches;
  try{db=await openDB();for(const t of await all("tracks")){if(!t.trash)T.set(t.id,t);else Tr.set(t.id,t)}for(const t of[...Tr.values()])if(t.trash<Date.now()-30*864e5)purge(t);lists=(await all("lists")).sort((a,b)=>a.at-b.at)}catch(e){$("#m").innerHTML=`<div class="empty"><b>저장소를 열 수 없습니다</b>Safari의 Private 모드에서는 쓸 수 없습니다.</div>`;return}
- $("#fbak").onchange=e=>{const f=e.target.files[0];e.target.value="";if(f){shut();restore(f)}};aiRecover();head().catch(()=>{});if(!T.size)tab="songs";render();const s=kv.get("q",null);if(s&&s.q){const id=s.q[s.i];P.q=s.q.filter(i=>T.has(i));base=[...P.q];P.i=P.q.indexOf(id);if(P.i>=0)jump(P.i,false,kv.get("pos",0))}
- upgrade().then(checkAll);
+ $("#fbak").onchange=e=>{const f=e.target.files[0];e.target.value="";if(f){shut();restore(f)}};aiRecover();head().catch(()=>{});if(!T.size)tab="songs";const cc=kv.get("chkcur",null),boots=kv.get("boots",0),safe=boots>=2;kv.set("boots",boots+1);setTimeout(()=>kv.set("boots",0),25e3);if(cc){kv.set("chkcur",null);const t=T.get(cc);if(t){t.chk=1;save(t);log("점검 중 앱이 꺼져 건너뜀: "+t.title)}}if(safe){log("안전 모드로 시작");toast("안전 모드로 열었습니다")}
+ render();const s=kv.get("q",null);if(!safe&&s&&s.q){const id=s.q[s.i];P.q=s.q.filter(i=>T.has(i));base=[...P.q];P.i=P.q.indexOf(id);if(P.i>=0){curId=id;lazy=true;resume=kv.get("pos",0);meta();paint();setTimeout(()=>{if(lazy&&!running&&(cur()?.size||0)<3e7)jump(P.i,false,resume)},2500)}}
+ if(!safe)setTimeout(()=>upgrade().then(checkAll),4000);
  if(ios&&!app){const d=sheet(`<h3>먼저 홈 화면에 추가하세요</h3><p>Safari와 홈 화면 앱은 저장 공간이 다릅니다. 음악은 꼭 홈 화면 앱에서 가져와야 합니다.</p><ol><li>Safari의 Share 버튼을 누릅니다</li><li>Add to Home Screen을 누릅니다</li><li>홈 화면의 X Music을 엽니다</li></ol><button class="btn">알겠습니다</button>`);$(".btn",d).onclick=shut}
  if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{})})();
-document.addEventListener("visibilitychange",()=>{if(document.hidden){if(!au.paused)log("화면 꺼짐, 준비된 곡 "+urls.size+"개");return}paint();tick();if(broken&&want&&curId){broken=false;log("화면을 켜서 다시 재생");jump(P.i,true,holding?0:last)}});
+document.addEventListener("visibilitychange",()=>{if(document.hidden){kv.set("boots",0);if(!au.paused)log("화면 꺼짐, 준비된 곡 "+urls.size+"개");return}paint();tick();if(broken&&want&&curId){broken=false;log("화면을 켜서 다시 재생");jump(P.i,true,holding?0:last)}});
 // iOS가 상태 막대 높이만큼 화면을 짧게 잡으면 아래 여백이 두 번 들어가므로 하나를 뺀다
 function fit(){const z=screen.width/innerWidth,gap=screen.height/z-innerHeight;document.documentElement.style.setProperty("--sb",navigator.standalone&&gap>20&&gap<110?"0px":"env(safe-area-inset-bottom)")}addEventListener("resize",fit);fit();
 if("serviceWorker"in navigator&&navigator.serviceWorker.controller)navigator.serviceWorker.addEventListener("controllerchange",()=>{if(au.paused&&!importing)location.reload();else toast("새 버전이 있습니다. 앱을 닫았다 다시 여세요")});
