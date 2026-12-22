@@ -1,4 +1,4 @@
-# X Music architecture
+# Muxic architecture
 
 | File | Role |
 | --- | --- |
