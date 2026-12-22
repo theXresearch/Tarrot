@@ -37,9 +37,12 @@
 16. Before every release run: `node tests/lint.cjs` (undefined names), `tests/lang.py`, `tests/features.py`, `tests/run.py`. Bulk text replacement once turned `return [...T.values()]` into `returnlib()`; it was valid syntax and only the lint and feature tests catch that.
 17. HTML turns U+0000 into U+FFFD. Never put it in keys that go through `data-` attributes.
 
-## Open items (audit of 5.1, Dec 21, 2026)
-- Backup leaves out Set Aside, radio favorites and Studio settings.
-- Playing radio replaces the song queue, so the queue is gone after a restart.
-- Comparing recordings takes n x n time: 25 s for 1,000 songs, over 200 s for 3,000 (2 CPU cores). It also repeats for every new song.
-- Song rows contain a button inside a button role (axe: nested-interactive).
-- The album from MusicBrainz can be a compilation instead of the original album.
+18. Recording comparison uses an index (fingerprint value and time offset) and only looks at songs without `track.cp`. 3,000 songs take 3 s, one new song under 1 s. Verify changes against a full comparison.
+19. Radio never writes the saved queue or position (`saveQ`, `savePos`).
+20. A row is a plain box with a `.hit` button and a menu button beside it. Never nest buttons. axe-core (WCAG 2.2 AA) must report nothing.
+21. New settings that users would miss belong in `PREFS` (backup), with a value check in `restorePrefs`.
+
+## Open items
+- No gapless playback. Changing the source at the end of a song leaves a short gap.
+- Equalizer stops when the screen locks.
+- The Linux test engine sometimes deadlocks on the 237 MB video or refuses it. Check long videos on an iPhone.

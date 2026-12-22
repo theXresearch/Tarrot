@@ -14,6 +14,10 @@ const quiet=(()=>{const n=16000,b=new Uint8Array(44+n),d=new DataView(b.buffer),
 Files.onLost(()=>{epoch++;urls.clear();loading.clear();gen++;setTimeout(()=>{if(curId&&!lazy&&!holding)prepare()},1500)});
 let holding=false,broken=false;function hold(){if(holding)return Promise.resolve();holding=true;au.pause();au.src=quiet;au.loop=true;const p=au.play();return Promise.race([p.catch(e=>{if(e.name!=="AbortError"){broken=true;log("Silence hold failed "+e.name)}}),nap(1500)])}
 const cur=()=>trk(curId);
+// Radio plays outside the song queue, so the queue and position of the last song stay saved
+const onRadio=()=>!!(cur()&&cur().live),saveQ=()=>{if(!onRadio())kv.set("q",{q:P.q,i:P.i})},savePos=c=>{if(!onRadio())kv.set("pos",c)};
+function savedSong(){const s=kv.get("q",null),id=s&&s.q&&s.q[s.i];return id&&T.has(id)&&!T.get(id).aside?T.get(id):null}
+function backToSongs(){const t=savedSong();if(!t)return;const at=kv.get("pos",0);P.q=kv.get("q").q.filter(i=>T.has(i));base=[...P.q];jump(P.q.indexOf(t.id),true,at)}
 function peek(d,i=P.i){const n=P.q.length;if(!n)return-1;let j=i;for(let k=0;k<n;k++){j+=d;if(j>=n){if(P.repeat==="off")return-1;j=0}if(j<0){if(P.repeat==="off")return 0;j=n-1}const t=trk(P.q[j]);if(!t||!t.bad)return j}return-1}
 let gen=0;async function prepare(){if(!curId)return;const g=++gen,keep=[curId];for(const d of[1,2,-1]){const n=peek(1),j=d===2?(n<0?-1:peek(1,n)):peek(d),id=P.q[j];if(j<0||!id||keep.includes(id))continue;if(d!==1&&Files.isOld(id))continue;keep.push(id)}
  for(const id of[...urls.keys()])if(!keep.includes(id))drop(id);
@@ -24,7 +28,7 @@ function start(id,u,play,at,again){const auto=play==="auto",my=tok;holding=false
  if(play){const p=au.play();if(p)p.then(()=>{fails=0;broken=false;if(auto)log("Auto-advanced: "+trk(id)?.title)}).catch(async e=>{if(e.name==="AbortError"||my!==tok)return;log("Play failed: "+trk(id)?.title+" "+e.name+why());
   if(e.name!=="NotSupportedError"){broken=document.hidden;want=broken;paint();return}
   await hold();if(my!==tok)return;drop(id);if(!again){try{const n=await url(id);if(my===tok)start(id,n,play,at,true)}catch(x){if(my===tok)skip()}return}skip()})}
- meta();paint();kv.set("q",{q:P.q,i:P.i});prepare()}
+ meta();paint();saveQ();prepare()}
 function skip(){if(++fails<Math.min(5,P.q.length)){toast(L("Skipping a file that can't play"));go(1,true)}else{holding=false;want=false;au.pause();paint()}}
 async function jump(j,play=true,at=0){if(j<0||j>=P.q.length)return;const id=P.q[j],my=++tok,lt=trk(id);if(lt&&lt.live)at=0;if(!at&&lt&&lt.dur>(lt.kind==="v"?600:LONG)&&lt.at>30&&lt.at<lt.dur-60&&id!==curId){at=lt.at;toast(L("Resumed at {t}",{t:fmt(at)}))}P.i=j;if(urls.has(id))return start(id,urls.get(id),play,at);
  if(play&&(play==="auto"||document.hidden)){log("Not ready, holding with silence: "+trk(id)?.title);hold()}
@@ -44,10 +48,10 @@ au.addEventListener("ended",()=>{if(!holding)ended()});
 au.addEventListener("timeupdate",()=>{if(au.seeking||holding)return;const c=au.currentTime;last=c;
  if(P.sleep&&Date.now()>P.sleep){P.sleep=0;want=false;au.pause();log("Sleep timer ended")}
  const t=cur();if(t&&!counted&&c>Math.min(30,(au.duration||60)/2)){counted=true;t.plays++;t.last=Date.now();save(t)}
- if(!document.hidden)tick();if((c|0)%5===0)kv.set("pos",c);const lt=cur();if(lt&&lt.dur>(lt.kind==="v"?600:LONG)){if(Math.abs(c-(lt.at||0))>15){lt.at=Math.floor(c);save(lt)}const ci=chapAt(lt,c);if(ci!==chNow){chNow=ci;meta();if(!document.hidden)paint()}}});
+ if(!document.hidden)tick();if((c|0)%5===0)savePos(c);const lt=cur();if(lt&&lt.dur>(lt.kind==="v"?600:LONG)){if(Math.abs(c-(lt.at||0))>15){lt.at=Math.floor(c);save(lt)}const ci=chapAt(lt,c);if(ci!==chNow){chNow=ci;meta();if(!document.hidden)paint()}}});
 au.addEventListener("loadedmetadata",()=>{const t=cur();if(holding)return;if(t&&isFinite(au.duration)&&!t.dur){t.dur=au.duration;save(t)}pos();tick()});
 au.addEventListener("playing",()=>{hands();pos();paint()});
-au.addEventListener("play",()=>paint());au.addEventListener("pause",()=>{if(holding)return;if(!au.seeking)pos();paint();kv.set("pos",au.currentTime)});
+au.addEventListener("play",()=>paint());au.addEventListener("pause",()=>{if(holding)return;if(!au.seeking)pos();paint();savePos(au.currentTime)});
 let resume=0,lazy=false;function wake(){lazy=false;jump(P.i,true,resume)}
 function toggle(){if(!curId)return;if(lazy)return wake();if(au.paused&&cur()?.live)return jump(P.i,true);if(au.paused){want=true;au.play().catch(e=>{log("Resume failed "+e.name);jump(P.i,true,last)})}else{want=false;au.pause()}}
 const MS=navigator.mediaSession;
@@ -58,4 +62,4 @@ async function meta(){const t=cur();if(!t||!MS||!self.MediaMetadata)return;const
 const mix=a=>{for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
 let base=[];function playIds(ids,id,sh){if(!ids.length)return;base=[...ids];if(sh!==undefined){P.shuffle=sh;kv.set("shuffle",sh)}
  if(P.shuffle){const f=id||ids[Math.random()*ids.length|0];P.q=[f,...mix(ids.filter(x=>x!==f))];jump(0)}else{P.q=[...ids];jump(id?ids.indexOf(id):0)}}
-function setShuffle(){P.shuffle=!P.shuffle;kv.set("shuffle",P.shuffle);if(!base.length)base=[...P.q];if(P.shuffle)P.q=[curId,...mix(P.q.filter(x=>x!==curId))];else{const s=new Set(P.q);P.q=base.filter(x=>s.has(x));for(const x of s)if(!P.q.includes(x))P.q.push(x)}P.i=Math.max(0,P.q.indexOf(curId));kv.set("q",{q:P.q,i:P.i});prepare();paint()}
+function setShuffle(){P.shuffle=!P.shuffle;kv.set("shuffle",P.shuffle);if(!base.length)base=[...P.q];if(P.shuffle)P.q=[curId,...mix(P.q.filter(x=>x!==curId))];else{const s=new Set(P.q);P.q=base.filter(x=>s.has(x));for(const x of s)if(!P.q.includes(x))P.q.push(x)}P.i=Math.max(0,P.q.indexOf(curId));saveQ();prepare();paint()}

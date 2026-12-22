@@ -65,10 +65,10 @@ async def main():
   ok("backup","Set Aside restored",r["aside"]==1);ok("backup","radio favorites restored",r["radio"]==1);ok("backup","equalizer restored",r["eq"]==1);await c2.close()
   # restart
   await E(f"P.q=[];playIds(lib().slice(0,5).map(t=>t.id));0");await W(1200);await E("seek(12)");await W(6500);cid=await E("curId");await g.goto("about:blank");await g.goto(U);await W(3500);ok("restart","last song and position kept",await E("curId")==cid and abs(await E("lazy?resume:au.currentTime")-17)<7,await E("[lazy?resume:au.currentTime,P.q.length]"));ok("restart","library, lists, aside kept",await E("[lists.length,asides().length]")==[2,1])
-  await E("(async()=>{Radio.play([{id:'z',name:'Z',url:'https://ice4.somafm.com/groovesalad-128-mp3',sub:''}],0)})()");await W(3000);await g.goto("about:blank");await g.goto(U);await W(2500);ok("restart","song queue kept after listening to radio",await E("P.q.length")>0,await E("P.q.length"))
+  await E("(async()=>{Radio.play([{id:'z',name:'Z',url:'https://ice4.somafm.com/groovesalad-128-mp3',sub:''}],0)})()");await W(3000);ok("radio","radio is playing",await E("onRadio()"));await E("closeNP();tab='home';sub=null;render()");ok("radio","Home offers the way back",await g.locator("[data-h=back]").count()==1);await g.locator("[data-h=back]").click();await W(1500);ok("radio","song continues where it was",not await E("onRadio()") and abs(await E("au.currentTime")-17)<8 and await E("P.q.length")==5,await E("[au.currentTime,P.q.length]"));await E("Radio.play([{id:'z',name:'Z',url:'https://ice4.somafm.com/groovesalad-128-mp3',sub:''}],0)");await W(2500);await g.goto("about:blank");await g.goto(U);await W(2500);ok("restart","song queue kept after listening to radio",await E("P.q.length")>0,await E("P.q.length"))
   # online
   try:
-   b=await E("Online.find({title:'Billie Jean',artist:'Michael Jackson',file:'Michael Jackson - Billie Jean.mp3',dur:294})");ok("online","MusicBrainz finds a known song",b and b["title"]=="Billie Jean" and b["artist"]=="Michael Jackson",b and (b["title"],b["artist"],b["album"],b["year"]))
+   b=await E("Online.find({title:'Billie Jean',artist:'Michael Jackson',file:'Michael Jackson - Billie Jean.mp3',dur:294})");ok("online","original album and year",b and b["album"]=="Thriller" and b["year"]=="1982",b and (b["album"],b["year"]));ok("online","MusicBrainz finds a known song",b and b["title"]=="Billie Jean" and b["artist"]=="Michael Jackson",b and (b["title"],b["artist"],b["album"],b["year"]))
   except Exception as e:ok("online","MusicBrainz",False,e)
   try:
    await E("(()=>{const t=T.get(curId)||lib()[0];window.LT=t;t.title='Billie Jean';t.artist='Michael Jackson';t.dur=294;t.lyrics='';playIds([t.id]);openNP();lyOn=true;lyrics()})()");await W(500);await E("findLyrics(LT)");await W(4000);ok("online","LRCLIB lyrics saved",await E("(LT.lyrics||'').length")>200 or await V(g),await E("(LT.lyrics||'').length"))
@@ -82,5 +82,4 @@ async def main():
   print("page errors",er);print("\n".join((await E("logs"))[-12:]));print(sum(x[1] for x in R),"/",len(R));await c.close()
 async def V(g):return await g.evaluate("!$('#sh').hidden")
 asyncio.run(main());shutil.rmtree(W0,ignore_errors=True)
-KNOWN={"backup","restart"} # listed as open items in ARCHITECTURE.md
-sys.exit(any(not c and n not in KNOWN for n,c in R))
+sys.exit(any(not c for n,c in R))
