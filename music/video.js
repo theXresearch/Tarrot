@@ -1,0 +1,40 @@
+"use strict";
+/* Music videos. The <audio> element always makes the sound and keeps time, so lock-screen and background play work exactly as for songs.
+   The muted <video> only follows it while the picture is visible. */
+const vd=$("#vd"),isV=t=>!!t&&t.kind==="v";let vId=null,vLoad=[0,0],capOn=kv.get("cap",true),vcT;
+const pip=()=>vd.webkitPresentationMode==="picture-in-picture"||document.pictureInPictureElement===vd;
+// The picture must never make sound: mute it, set volume to 0 and switch its audio track off
+function hush(){if(!vd.muted)vd.muted=true;if(vd.volume)vd.volume=0;const a=vd.audioTracks;if(a)for(let i=0;i<a.length;i++)if(a[i].enabled)a[i].enabled=false}
+vd.addEventListener("volumechange",()=>hush());
+function vWant(){const t=cur();return isV(t)&&!lazy&&!holding&&(pip()||!document.hidden&&$("#np").classList.contains("open")&&!lyOn)}
+function vSync(hard){const t=cur(),on=vWant(),show=isV(t)&&!lyOn;$("#vbox").hidden=!show;$("#cover").hidden=lyOn||show;if(!show&&full())vFull(false);
+ if(!on){if(!vd.paused)vd.pause();if(!isV(t)&&vId){vd.removeAttribute("src");vd.load();vId=null}return}
+ if(vId!==curId+epoch){const u=urls.get(curId);if(!u)return;vId=curId+epoch;vd.src=u;vLoad=[Date.now(),0];hard=true}
+ hush();if(au.paused&&!vd.paused)vd.pause();
+ // Loading may not begin until play() is asked for, so ask first and sync once there is something to sync. If nothing arrives, load again
+ if(vd.readyState<1){if(!au.paused){if(vd.paused)vd.play().catch(()=>{});if(Date.now()-vLoad[0]>6e3&&vLoad[1]<4){vLoad=[Date.now(),vLoad[1]+1];log("Picture reload "+vLoad[1]);vd.load();vd.play().catch(()=>{})}}return}
+ const d=vd.currentTime-au.currentTime;if(hard||Math.abs(d)>.25){if(!vd.seeking)vd.currentTime=au.currentTime+(au.paused?0:.08);vd.playbackRate=P.rate}else vd.playbackRate=P.rate*(Math.abs(d)<.04?1:1-Math.max(-.08,Math.min(.08,d*.5)));
+ if(!au.paused&&vd.paused)vd.play().catch(()=>{});
+ let c="";if(capOn&&lyT.length){let i=-1;while(i+1<lyT.length&&lyT[i+1][0]<=au.currentTime+.05)i++;c=i>=0?lyT[i][1]:""}const ic=au.paused?I.play:I.pause,pb=$("#vc [data-w=p]");if(pb.dataset.i!==String(au.paused)){pb.dataset.i=au.paused;pb.innerHTML=ic}if($("#cap").textContent!==c)$("#cap").textContent=c;$("#vt").value=au.duration?au.currentTime/au.duration*1000:0;$("#vt").style.setProperty("--p",$("#vt").value/10+"%")}
+setInterval(()=>{if(isV(cur()))vSync()},400);vd.muted=true;vd.addEventListener("loadedmetadata",()=>{vSync(true);if(full())vTurn()});
+for(const n of["play","pause","seeked"])au.addEventListener(n,()=>{if(isV(cur()))vSync(n==="seeked")});
+/* Full screen with our own controls, turned sideways for wide videos */
+const full=()=>document.body.classList.contains("vfull");
+function vTurn(){const w=vd.videoWidth>vd.videoHeight&&innerWidth<innerHeight,b=$("#vbox").style;b.width=w?innerHeight+"px":"";b.height=w?innerWidth+"px":"";b.transform=w?`translate(${innerWidth}px,0) rotate(90deg)`:""}
+function vFull(on){document.body.classList.toggle("vfull",on);if(on){vTurn();vCtl()}else{const b=$("#vbox").style;b.width=b.height=b.transform="";$("#vc").classList.remove("on")}}
+function vCtl(){$("#vc").classList.add("on");clearTimeout(vcT);vcT=setTimeout(()=>{if(!au.paused)$("#vc").classList.remove("on")},3500)}
+addEventListener("resize",()=>{if(full())vTurn()});
+$("#vbox").onclick=e=>{const b=e.target.closest("[data-w]");if(e.target.id==="vt")return vCtl();if(!b){if(!full())return vFull(true);return $("#vc").classList.contains("on")?$("#vc").classList.remove("on"):vCtl()}const k=b.dataset.w;vCtl();if(k==="p")toggle();if(k==="b")seek(Math.max(0,au.currentTime-10));if(k==="f")seek(Math.min((au.duration||1)-1,au.currentTime+10));if(k==="x")vFull(false);if(k==="n")go(1);
+ if(k==="c"){capOn=!capOn;kv.set("cap",capOn);toast(L(!lyT.length?"No captions. Import a .srt or .vtt file with the same name.":capOn?"Captions on":"Captions off"))}
+ if(k==="i"){if(vd.webkitSupportsPresentationMode&&vd.webkitSupportsPresentationMode("picture-in-picture"))vd.webkitSetPresentationMode(pip()?"inline":"picture-in-picture");else if(vd.requestPictureInPicture)vd.requestPictureInPicture().catch(()=>{});else toast(L("Picture in Picture isn't available"))}};
+$("#vt").oninput=e=>{if(au.duration)seek(e.target.value/1000*au.duration)};
+/* Thumbnails, one at a time */
+let thumbing=false;async function frame(b){const v=document.createElement("video"),u=URL.createObjectURL(b);v.muted=true;v.playsInline=true;v.preload="auto";v.className="probe";document.body.append(v);const ev=(n,ms)=>new Promise((ok,no)=>{const t=setTimeout(()=>no(new Error(n+" timeout")),ms);v.addEventListener(n,()=>{clearTimeout(t);ok()},{once:true});v.addEventListener("error",()=>{clearTimeout(t);no(new Error("video error"))},{once:true})});
+ try{const l=ev("loadeddata",12e3);v.src=u;v.load();v.play().then(()=>v.pause()).catch(()=>{});await l;const s=ev("seeked",8e3);v.currentTime=Math.min(12,(v.duration||10)*.15);await s;const w=640,h=Math.round(w*v.videoHeight/v.videoWidth)||360,c=document.createElement("canvas");c.width=w;c.height=h;const g=c.getContext("2d",{willReadFrequently:true}),dark=()=>{const d=g.getImageData(0,0,w,h).data;let s=0;for(let i=0;i<d.length;i+=3996)s+=d[i]+d[i+1]+d[i+2];return s/(d.length/3996)<24};
+  // WebKit only draws a video that is in the page (.probe). Many videos open in black, so look again further in
+  for(let k=0;k<4;k++){await Promise.race([new Promise(r=>v.requestVideoFrameCallback?v.requestVideoFrameCallback(r):setTimeout(r,250)),nap(700)]);g.drawImage(v,0,0,w,h);if(!dark())break;if(k===1&&v.duration>30)v.currentTime=v.duration*.4;await nap(300)}return{img:c.toDataURL("image/jpeg",.8),dur:v.duration,vh:v.videoHeight}}finally{v.removeAttribute("src");v.load();v.remove();URL.revokeObjectURL(u)}}
+async function thumbs(){if(thumbing)return;thumbing=true;let n=0;try{for(const t of[...T.values()]){if(!isV(t)||t.vt||t.bad)continue;while(document.hidden||importing||vWant())await nap(2000);kv.set("scancur",t.id);try{const r=await frame(await Files.blob(t.id));if(isFinite(r.dur))t.dur=r.dur;t.vh=r.vh;await tx(["art"],s=>s("art").put(r.img,"v"+t.id));t.art="v"+t.id;n++}catch(e){log("Thumbnail failed: "+t.title+" "+e.message)}t.vt=1;await save(t);kv.set("scancur",null);await nap(150)}}finally{thumbing=false}if(n&&(tab==="videos"||tab==="home")&&!sub&&!sel)render()}
+function videos(m){const a=[...T.values()].filter(isV).sort(SORT[sort][1]);if(!a.length){m.innerHTML=`<div class="empty"><b>${L("Music Videos")}</b>${L("Import MP4, MOV or M4V videos from your folder, Photos or Google Drive.")}<button class="btn p" data-h="sync">${L("Sync Music Folder")}</button><button class="btn" data-h="files">${L("Choose Files")}</button><button class="btn" data-h="drive">Google Drive</button></div>`;return}
+ shown=a.map(t=>t.id);m.innerHTML=`<div class="bar"><button class="btn p" data-p="0">${I.play}${L("Play")}</button><button class="btn" data-p="1">${I.shuffle}${L("Shuffle")}</button></div><div class="vgrid"></div>`;chunk($(".vgrid"),a,t=>`<div class="vt" data-id="${t.id}" role="button" tabindex="0"><div class="art" data-k="${esc(t.art)}">${I.film}</div>${t.dur?`<i>${fmt(t.dur)}</i>`:""}${t.at?`<u style="width:${Math.min(100,t.at/t.dur*100)}%"></u>`:""}<b>${esc(t.title)}</b><small>${esc([t.artist,t.vh?t.vh+"p":""].filter(Boolean).join(", "))}</small></div>`)}
+/* Subtitles become timed lines, shown over the video and in Lyrics */
+function subToLrc(s){const o=[],T1=x=>{const m=/(?:(\d+):)?(\d+):(\d+)[.,](\d+)/.exec(x);return m?(+m[1]||0)*3600+ +m[2]*60+ +m[3]+ +("0."+m[4]):null},F=t=>`[${String(Math.floor(t/60)).padStart(2,"0")}:${(t%60).toFixed(2).padStart(5,"0")}]`;for(const b of s.replace(/\r/g,"").split(/\n\n+/)){const l=b.split("\n"),i=l.findIndex(x=>x.includes("-->"));if(i<0)continue;const[a,z]=l[i].split("-->").map(T1),t=l.slice(i+1).join(" ").replace(/<[^>]+>|\{[^}]+\}/g,"").trim();if(a===null||!t)continue;if(o.length&&o[o.length-1][0]>=a-.05)o.pop();o.push([a,t]);if(z)o.push([z,""])}return o.map(x=>F(x[0])+x[1]).join("\n")}

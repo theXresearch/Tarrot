@@ -6,31 +6,31 @@ const au=$("#au");au.loop=true;try{if(navigator.audioSession)navigator.audioSess
 const P={q:[],i:-1,shuffle:kv.get("shuffle",false),repeat:kv.get("repeat","all"),rate:kv.get("rate",1),sleep:0,sleepEnd:false};
 let last=0,from=0,own=null,counted=false,fails=0,want=false,tok=0,curId=null;
 // 파일형 Blob의 주소는 메모리를 쓰지 않는다. 저장소가 끊기면(epoch 증가) 모든 주소가 죽으므로 새로 만든다
-const urls=new Map(),types=new Map(),loading=new Map();let epoch=0;function url(id){if(urls.has(id))return Promise.resolve(urls.get(id));if(loading.has(id))return loading.get(id);
+const urls=new Map(),types=new Map(),loading=new Map();let epoch=0;function url(id){if(Live.has(id)){const u=Live.get(id).url;urls.set(id,u);return Promise.resolve(u)}if(urls.has(id))return Promise.resolve(urls.get(id));if(loading.has(id))return loading.get(id);
  const ep=epoch,p=Files.blob(id).then(b=>ep===epoch?b:Files.blob(id)).then(b=>{const u=URL.createObjectURL(b);urls.set(id,u);types.set(id,b.type);return u}).finally(()=>loading.delete(id));loading.set(id,p);return p}
 const drop=id=>{if(urls.has(id)){URL.revokeObjectURL(urls.get(id));urls.delete(id)}};
 // 다음 곡이 준비될 때까지 무음을 돌려 iOS가 앱을 재우지 않게 한다
 const quiet=(()=>{const n=16000,b=new Uint8Array(44+n),d=new DataView(b.buffer),w=(o,t)=>[...t].forEach((c,i)=>d.setUint8(o+i,c.charCodeAt(0)));b.fill(128,44);w(0,"RIFF");d.setUint32(4,36+n,true);w(8,"WAVEfmt ");d.setUint32(16,16,true);d.setUint16(20,1,true);d.setUint16(22,1,true);d.setUint32(24,8000,true);d.setUint32(28,8000,true);d.setUint16(32,1,true);d.setUint16(34,8,true);w(36,"data");d.setUint32(40,n,true);let s="";for(const x of b)s+=String.fromCharCode(x);return"data:audio/wav;base64,"+btoa(s)})();
 Files.onLost(()=>{epoch++;urls.clear();loading.clear();gen++;setTimeout(()=>{if(curId&&!lazy&&!holding)prepare()},1500)});
 let holding=false,broken=false;function hold(){if(holding)return Promise.resolve();holding=true;au.pause();au.src=quiet;au.loop=true;const p=au.play();return Promise.race([p.catch(e=>{if(e.name!=="AbortError"){broken=true;log("Silence hold failed "+e.name)}}),nap(1500)])}
-const cur=()=>T.get(curId);
-function peek(d,i=P.i){const n=P.q.length;if(!n)return-1;let j=i;for(let k=0;k<n;k++){j+=d;if(j>=n){if(P.repeat==="off")return-1;j=0}if(j<0){if(P.repeat==="off")return 0;j=n-1}const t=T.get(P.q[j]);if(!t||!t.bad)return j}return-1}
+const cur=()=>trk(curId);
+function peek(d,i=P.i){const n=P.q.length;if(!n)return-1;let j=i;for(let k=0;k<n;k++){j+=d;if(j>=n){if(P.repeat==="off")return-1;j=0}if(j<0){if(P.repeat==="off")return 0;j=n-1}const t=trk(P.q[j]);if(!t||!t.bad)return j}return-1}
 let gen=0;async function prepare(){if(!curId)return;const g=++gen,keep=[curId];for(const d of[1,2,-1]){const n=peek(1),j=d===2?(n<0?-1:peek(1,n)):peek(d),id=P.q[j];if(j<0||!id||keep.includes(id))continue;if(d!==1&&Files.isOld(id))continue;keep.push(id)}
  for(const id of[...urls.keys()])if(!keep.includes(id))drop(id);
- for(const id of keep){if(g!==gen)return;try{await url(id);const t=T.get(id);if(id!==curId&&t&&!t.chk&&!Files.isOld(id)){const ok=await Media.verify(t);if(g!==gen)return;if(ok===false)return prepare();if(ok&&t.mt!==types.get(id)&&id!==curId){drop(id);await url(id)}}}catch(e){log("Preload failed "+(T.get(id)?.title||"")+" "+e.name)}}}
+ for(const id of keep){if(g!==gen)return;try{await url(id);const t=T.get(id);if(id!==curId&&t&&!t.chk&&!Files.isOld(id)){const ok=await Media.verify(t);if(g!==gen)return;if(ok===false)return prepare();if(ok&&t.mt!==types.get(id)&&id!==curId){drop(id);await url(id)}}}catch(e){log("Preload failed "+(trk(id)?.title||"")+" "+e.name)}}}
 const why=()=>au.error?` (${au.error.code} ${au.error.message||""})`:"";
 function start(id,u,play,at,again){const auto=play==="auto",my=tok;holding=false;lazy=false;curId=id;counted=false;last=0;own=null;from=at||0;want=!!play;au.pause();au.src=u;au.loop=true;au.defaultPlaybackRate=au.playbackRate=P.rate;
  if(at)au.addEventListener("loadedmetadata",()=>{if(curId!==id||holding)return;own=at;au.currentTime=at},{once:true});
- if(play){const p=au.play();if(p)p.then(()=>{fails=0;broken=false;if(auto)log("Auto-advanced: "+T.get(id)?.title)}).catch(async e=>{if(e.name==="AbortError"||my!==tok)return;log("Play failed: "+T.get(id)?.title+" "+e.name+why());
+ if(play){const p=au.play();if(p)p.then(()=>{fails=0;broken=false;if(auto)log("Auto-advanced: "+trk(id)?.title)}).catch(async e=>{if(e.name==="AbortError"||my!==tok)return;log("Play failed: "+trk(id)?.title+" "+e.name+why());
   if(e.name!=="NotSupportedError"){broken=document.hidden;want=broken;paint();return}
   await hold();if(my!==tok)return;drop(id);if(!again){try{const n=await url(id);if(my===tok)start(id,n,play,at,true)}catch(x){if(my===tok)skip()}return}skip()})}
  meta();paint();kv.set("q",{q:P.q,i:P.i});prepare()}
 function skip(){if(++fails<Math.min(5,P.q.length)){toast(L("Skipping a file that can't play"));go(1,true)}else{holding=false;want=false;au.pause();paint()}}
-async function jump(j,play=true,at=0){if(j<0||j>=P.q.length)return;const id=P.q[j],my=++tok,lt=T.get(id);if(!at&&lt&&lt.dur>LONG&&lt.at>30&&lt.at<lt.dur-60&&id!==curId){at=lt.at;toast(L("Resumed at {t}",{t:fmt(at)}))}P.i=j;if(urls.has(id))return start(id,urls.get(id),play,at);
- if(play&&(play==="auto"||document.hidden)){log("Not ready, holding with silence: "+T.get(id)?.title);hold()}
+async function jump(j,play=true,at=0){if(j<0||j>=P.q.length)return;const id=P.q[j],my=++tok,lt=trk(id);if(lt&&lt.live)at=0;if(!at&&lt&&lt.dur>(lt.kind==="v"?600:LONG)&&lt.at>30&&lt.at<lt.dur-60&&id!==curId){at=lt.at;toast(L("Resumed at {t}",{t:fmt(at)}))}P.i=j;if(urls.has(id))return start(id,urls.get(id),play,at);
+ if(play&&(play==="auto"||document.hidden)){log("Not ready, holding with silence: "+trk(id)?.title);hold()}
  for(let n=0;n<6;n++){try{const u=await url(id);if(my===tok)start(id,u,play,at);return}catch(e){if(my!==tok)return;log("File read failed "+(n+1)+": "+(e.message||e.name));if(!document.hidden&&n>0)break;await nap(1500);if(my!==tok)return}}
  toast(L("Couldn't open the file"));if(play)skip()}
-function go(d,auto){const ct=cur();if(!auto&&ct&&ct.ch&&ct.ch.length>1){const c=lazy?resume:au.currentTime,i=chapAt(ct,c),n=d>0?i+1:i>=0&&c-ct.ch[i][0]>3?i:i-1;if(n>=0&&n<ct.ch.length)return seek(ct.ch[n][0])}if(d<0&&!auto&&au.currentTime>3){seek(0);return}const j=peek(d);if(j<0){stopEnd();return}if(P.q.length===1&&!auto){seek(0);if(want)au.play();return}jump(j,auto?"auto":true)}
+function go(d,auto){const ct=cur();if(!auto&&ct&&ct.ch&&ct.ch.length>1){const c=lazy?resume:au.currentTime,i=chapAt(ct,c),n=d>0?i+1:i>=0&&c-ct.ch[i][0]>3?i:i-1;if(n>=0&&n<ct.ch.length)return seek(ct.ch[n][0])}if(d<0&&!auto&&au.currentTime>3&&!cur()?.live){seek(0);return}const j=peek(d);if(j<0){stopEnd();return}if(P.q.length===1&&!auto){if(cur()?.live)return jump(0,true);seek(0);if(want)au.play();return}jump(j,auto?"auto":true)}
 function stopEnd(){want=false;au.pause();seek(0);paint()}
 let chNow=-1;function ended(){const t=cur();if(t&&t.at){t.at=0;save(t)}if(P.sleepEnd){P.sleepEnd=false;log("Sleep timer ended");return stopEnd()}if(P.repeat==="one"||P.q.length===1&&P.repeat==="all"){counted=false;last=0;if(au.paused)au.play();return}go(1,true)}
 function seek(s){if(lazy){resume=s;return tick()}own=s;last=s;au.currentTime=s;pos()}
@@ -44,12 +44,12 @@ au.addEventListener("ended",()=>{if(!holding)ended()});
 au.addEventListener("timeupdate",()=>{if(au.seeking||holding)return;const c=au.currentTime;last=c;
  if(P.sleep&&Date.now()>P.sleep){P.sleep=0;want=false;au.pause();log("Sleep timer ended")}
  const t=cur();if(t&&!counted&&c>Math.min(30,(au.duration||60)/2)){counted=true;t.plays++;t.last=Date.now();save(t)}
- if(!document.hidden)tick();if((c|0)%5===0)kv.set("pos",c);const lt=cur();if(lt&&lt.dur>LONG){if(Math.abs(c-(lt.at||0))>15){lt.at=Math.floor(c);save(lt)}const ci=chapAt(lt,c);if(ci!==chNow){chNow=ci;meta();if(!document.hidden)paint()}}});
+ if(!document.hidden)tick();if((c|0)%5===0)kv.set("pos",c);const lt=cur();if(lt&&lt.dur>(lt.kind==="v"?600:LONG)){if(Math.abs(c-(lt.at||0))>15){lt.at=Math.floor(c);save(lt)}const ci=chapAt(lt,c);if(ci!==chNow){chNow=ci;meta();if(!document.hidden)paint()}}});
 au.addEventListener("loadedmetadata",()=>{const t=cur();if(holding)return;if(t&&isFinite(au.duration)&&!t.dur){t.dur=au.duration;save(t)}pos();tick()});
 au.addEventListener("playing",()=>{hands();pos();paint()});
 au.addEventListener("play",()=>paint());au.addEventListener("pause",()=>{if(holding)return;if(!au.seeking)pos();paint();kv.set("pos",au.currentTime)});
 let resume=0,lazy=false;function wake(){lazy=false;jump(P.i,true,resume)}
-function toggle(){if(!curId)return;if(lazy)return wake();if(au.paused){want=true;au.play().catch(e=>{log("Resume failed "+e.name);jump(P.i,true,last)})}else{want=false;au.pause()}}
+function toggle(){if(!curId)return;if(lazy)return wake();if(au.paused&&cur()?.live)return jump(P.i,true);if(au.paused){want=true;au.play().catch(e=>{log("Resume failed "+e.name);jump(P.i,true,last)})}else{want=false;au.pause()}}
 const MS=navigator.mediaSession;
 function hands(){if(!MS)return;const H={play:()=>{want=true;au.play().catch(e=>log("Lock screen play failed "+e.name))},pause:()=>{want=false;au.pause()},nexttrack:()=>{log("Next button");go(1)},previoustrack:()=>{log("Previous button");go(-1)},seekto:d=>seek(d.seekTime),seekbackward:null,seekforward:null};for(const k in H)try{MS.setActionHandler(k,H[k])}catch(e){}}
 function pos(){if(!MS||holding)return;try{if(isFinite(au.duration)&&au.duration>0)MS.setPositionState({duration:au.duration,position:Math.min(au.currentTime,au.duration),playbackRate:P.rate})}catch(e){}try{MS.playbackState=au.paused?"paused":"playing"}catch(e){}}

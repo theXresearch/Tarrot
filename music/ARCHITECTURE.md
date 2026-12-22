@@ -10,6 +10,9 @@
 
 | library.js | Folders, long press, multi-select, copy/move/paste, chapters |
 | online.js | MusicBrainz and Cover Art Archive |
+| video.js | Music videos: the audio element keeps time, a muted video element follows it; captions, full screen, thumbnails |
+| drive.js, gdrive.html | Google Drive browse and download (user's own OAuth Client ID, read-only scope, 8 MB verified pieces, resume) |
+| radio.js | Internet radio from Radio Browser |
 | lang.js | English source text, Korean dictionary |
 
 ## Rules
@@ -21,3 +24,5 @@
 6. Standards first: ID3v2 / MP4 tags and chapters, ISO 8601 dates, BCP 47 language tags, Unicode NFC, WCAG 2.2 AA and Section 508 (44 px targets, labels, contrast, reduced motion).
 7. English is the source language. Every string goes through `L()`; run `tests/lang.py`.
 8. Run `tests/run.py` and `tests/lang.py` before release. Linux WebKit sometimes refuses m4a and webm at random.
+9. The picture never makes sound and never drives playback. A video element must be in the page before it can be drawn, and loading may only start on play().
+10. The Drive token lives in sessionStorage only and never leaves the page except to googleapis.com.

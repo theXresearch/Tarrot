@@ -16,14 +16,17 @@ const DB={d:null,opening:null,listeners:[],
 const read=(s,f)=>DB.run(d=>new Promise((ok,no)=>{const t=d.transaction(s),r=f(t.objectStore(s));r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error);t.onabort=()=>no(t.error||lost("read aborted"))}));
 const get=(s,k)=>read(s,o=>o.get(k)),all=s=>read(s,o=>o.getAll());
 const tx=(ss,fn)=>DB.run(d=>new Promise((ok,no)=>{const t=d.transaction(ss,"readwrite");t.oncomplete=()=>ok();t.onerror=t.onabort=()=>no(t.error||lost("write aborted"));fn(n=>t.objectStore(n))}));
-const save=t=>tx(["tracks"],s=>s("tracks").put(t,t.id)).catch(e=>log("Saving song info failed: "+t.title+" "+e.name));
+const save=t=>t.live?Promise.resolve():tx(["tracks"],s=>s("tracks").put(t,t.id)).catch(e=>log("Saving song info failed: "+t.title+" "+e.name));
 /* 음악 파일. 1.1~1.5는 {v:2,n} 머리말과 2MB 조각(id#0000)으로 저장했다. 그 형식은 읽기만 지원하고 파일형으로 되돌린다. */
 const Files={old:new Set(),range:id=>IDBKeyRange.bound(id+"#",id+"#~"),part:(id,i)=>id+"#"+String(i).padStart(4,"0"),PART:2<<20,
  isOld:id=>Files.old.has(fid(id)),onLost:f=>DB.listeners.push(f),
- remove(s,id){const f=fid(id);if([...T.values(),...Tr.values()].some(t=>t.id!==id&&fid(t.id)===f))return;id=f;s("files").delete(Files.range(id));s("files").delete(id)},
- async raw(id,from=0,to=Infinity){id=fid(id);const h=await get("files",id);if(!h)throw new Error("file missing");if(h instanceof Blob)return from||to<h.size?h.slice(from,Math.min(to,h.size)):h;
+ wipe(s,id){s("files").delete(IDBKeyRange.bound(id+"@",id+"@~"));s("files").delete(id)},
+ // {v:3,n}: a downloaded file kept as file-backed pieces id@00000. Joining them only makes references, no memory is used
+ async join(id){return new Blob(await read("files",o=>o.getAll(IDBKeyRange.bound(id+"@",id+"@~"))))},
+ remove(s,id){const f=fid(id);if([...T.values(),...Tr.values()].some(t=>t.id!==id&&fid(t.id)===f))return;id=f;s("files").delete(IDBKeyRange.bound(id+"@",id+"@~"));s("files").delete(Files.range(id));s("files").delete(id)},
+ async raw(id,from=0,to=Infinity){id=fid(id);const h=await get("files",id);if(!h)throw new Error("file missing");if(h.v===3){const b=await Files.join(id);return from||to<b.size?b.slice(from,Math.min(to,b.size)):b}if(h instanceof Blob)return from||to<h.size?h.slice(from,Math.min(to,h.size)):h;
   const a=[],i0=Math.floor(from/Files.PART),i1=Math.min(h.n,Math.ceil(to/Files.PART));for(let i=i0;i<i1;i++){const b=await get("files",Files.part(id,i));if(!b)throw new Error("parts missing");a.push(new Blob([b]));if(b.transfer)b.transfer(0)}const b=new Blob(a);return b.slice(from-i0*Files.PART,Math.min(b.size,to-i0*Files.PART))},
- async blob(id){const t=T.get(id),b=await Files.raw(id),ty=t&&t.mt||await Media.type(b,t?t.file:"");return b.slice(0,b.size,ty)},
+ async blob(id){const t=T.get(id),b=await Files.raw(id),ty=(t&&t.mt||await Media.type(b,t?t.file:"")).replace(/^audio\/(mp4|webm)$/,(m,x)=>t&&t.kind==="v"?"video/"+x:m);return b.slice(0,b.size,ty)},
  async scan(ids){Files.old.clear();const keys=new Set((await read("files",o=>o.getAllKeys())).filter(k=>String(k).endsWith("#0000")).map(k=>k.slice(0,-5)));for(const id of ids)if(keys.has(id))Files.old.add(id)},
  /* 옛 조각을 파일형으로 되돌린다. 저장과 대조를 각각 한 번 쓰고 버리는 워커가 맡아, 메모리는 많아야 한 곡 분량이다.
     전부 대조해 맞을 때만 조각을 지우므로, 어느 단계에서 앱이 꺼져도 잃는 것이 없고 다음에 이어서 한다.
