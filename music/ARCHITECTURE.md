@@ -63,10 +63,8 @@
 34. The lyrics AI never writes words down. Free transcription of Korean singing was 61 to 109% wrong (Whisper base, 6 songs), while scoring known lines separated right from wrong lyrics in every song over 2 minutes. A match needs at least 7 lines that agree on one shift within 0.5 s, and 60% of the lines tested. Right lyrics reached 61% or more, wrong ones 41% or less (35 wrong pairs). Songs under a minute can stay undecided.
 35. The AI check runs in its own worker, one song at a time, only while the app is on the screen (iOS ends apps that compute in the background). `lycur` marks the song in work, so a crash skips it. Results are kept in `ly.ai` with a version.
 36. The worker uses the runtime that already works on the user's iPhone (ONNX Runtime Web 1.18). transformers.js supplies only the tokenizer and the sound features; its own runtime settings point to a CDN, so always overwrite `wasmPaths`. Build: esbuild with onnxruntime-web replaced by a stub that has a plain Tensor class.
-
-## Lyrics roadmap
-- Writing missing lyrics from the sound is not planned with the current models: Whisper small was still 33 to 82% wrong on Korean singing.
-- Timing for lyrics without times could use the same line scores over the whole song.
+37. Lyrics without times (and versions cut differently) get a time per line in `ly.t`; `track.lyrics` is not touched. `Ly.lines(t)` is the only place that joins the two. Test, 7 songs over 2 minutes: 78 to 97% of the lines within 1.5 s; settled lines 81% or more for right lyrics, 43% at most for 16 wrong pairs (limits in `times()`: 22%, 65%, 70%).
+38. Decision by the user (2026-12-22): AI never writes lyrics. It may only find, confirm and time words that people wrote.
 
 ## Open items
 - No gapless playback. Changing the source at the end of a song leaves a short gap.
