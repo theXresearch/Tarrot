@@ -65,6 +65,11 @@
 36. The worker uses the runtime that already works on the user's iPhone (ONNX Runtime Web 1.18). transformers.js supplies only the tokenizer and the sound features; its own runtime settings point to a CDN, so always overwrite `wasmPaths`. Build: esbuild with onnxruntime-web replaced by a stub that has a plain Tensor class.
 37. Lyrics without times (and versions cut differently) get a time per line in `ly.t`; `track.lyrics` is not touched. `Ly.lines(t)` is the only place that joins the two. Test, 7 songs over 2 minutes: 78 to 97% of the lines within 1.5 s; settled lines 81% or more for right lyrics, 43% at most for 16 wrong pairs (limits in `times()`: 22%, 65%, 70%).
 38. Decision by the user (2026-12-22): AI never writes lyrics. It may only find, confirm and time words that people wrote.
+39. The product is named Muxic since 7.0. The storage names `xmusic` (database, caches, backup field `app`) must never change, or users lose their songs. Icons are `muxic-*.png`, source `muxic.svg`.
+40. iOS fixes name, icon and status bar style when an app is added to the Home Screen, and every added icon has its own empty storage. `kv inst` tells old installs from new ones; `moveHelp()` explains the safe way to move.
+41. Short window on iOS (WebKit 301108): with the translucent status bar the window lacks the height of the status bar. `html{height:100vh}` in standalone mode makes some versions grow to full height; new installs use the black status bar, which avoids the problem. `body` stays at `100dvh`, so nothing can be cut off.
+42. Rows never show dates. The line under a title is `by(t)`: artist, else folder, else file type.
+43. PC test engine: the change to the next song was right in 118 of 118 runs, but Playwright WebKit on Linux hangs or crashes about once every 10 songs. A single random playback failure is that; a repeated one at the same step is not.
 
 ## Open items
 - No gapless playback. Changing the source at the end of a song leaves a short gap.
