@@ -65,7 +65,7 @@ async def main():
                 await g.wait_for_timeout(500)
                 if await g.evaluate("P.i")!=i:break
             await g.wait_for_timeout(2500)
-        ok("잠금 중 순서대로 자동 재생",seen==["00","20","01","24","02","00"],seen);ok("재생 실패는 엔진 특성 수준(2회 이하)",await g.evaluate("logs.filter(l=>l.includes('재생 실패')).length")<=2);ok("깨진 파일 표시",await g.evaluate("[...T.values()].filter(t=>t.bad).map(t=>t.file)")==["30 broken.mp3"])
+        ok("잠금 중 순서대로 자동 재생",seen==["00","20","01","24","02","00"],seen);ok("재생 실패는 엔진 특성 수준(2회 이하)",await g.evaluate("logs.filter(l=>l.includes('Play failed')).length")<=2);ok("깨진 파일 표시",await g.evaluate("[...T.values()].filter(t=>t.bad).map(t=>t.file)")==["30 broken.mp3"])
         await g.evaluate("jump(1)");await g.wait_for_timeout(2500);i=await g.evaluate("(()=>{seek(900);return P.i})()");await g.wait_for_timeout(1500);await g.evaluate("seek(0)");await g.wait_for_timeout(1500);ok("처음으로 되돌려도 다음 곡으로 넘어가지 않음",await g.evaluate("P.i")==i)
         await g.evaluate("jump(0)");await g.wait_for_timeout(3000);i=await g.evaluate("P.i");await g.evaluate("au.dispatchEvent(new Event('error'))");await g.wait_for_timeout(3000);same=await g.evaluate("P.i")==i;await g.evaluate("au.dispatchEvent(new Event('error'))");await g.wait_for_timeout(3000);ok("재생 오류: 한 번은 이어서, 두 번째는 다음 곡",same and await g.evaluate("P.i")!=i)
         # 저장소 프로세스 강제 종료
@@ -73,7 +73,8 @@ async def main():
             subprocess.run("pkill -9 -f WPENetworkProcess",shell=True);await g.wait_for_timeout(2500);a=(await g.evaluate(S));await g.evaluate("go(1)")
             for _ in range(30):
                 await g.wait_for_timeout(500);z=await g.evaluate(S)
-                if z[0]!=a[0] and (z[2] or 0)>0:break;ok(f"저장소 강제 종료 {k+1}회 뒤 다음 곡",a[0]!=z[0] and not z[1] and z[2]>0,(a,z))
+                if z[0]!=a[0] and (z[2] or 0)>0:break
+            ok(f"저장소 강제 종료 {k+1}회 뒤 다음 곡",a[0]!=z[0] and not z[1] and z[2]>0,(a,z))
         await g.evaluate("delete document.hidden;au.pause()")
         # AI
         await g.evaluate("classify()");pk=(0,0)

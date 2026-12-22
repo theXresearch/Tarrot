@@ -8,7 +8,7 @@ const Media={EXT:{mp3:"audio/mpeg",m4a:"audio/mp4",aac:"audio/aac",flac:"audio/f
  // 재생되는 형식을 확정한다. true: 가능, false: 불가(t.bad에 이유), null: 지금은 판단 못 함
  async verify(t){const b=await Files.raw(t.id),hd=await Media.bytes(b,0,12),real=Media.sniff(hd),ext=await Media.type(b,t.file);
   for(const ty of new Set([real||ext,ext,"audio/mp4","audio/webm","audio/mpeg"])){const u=URL.createObjectURL(b.slice(0,b.size,ty)),v=await Media.probe(u);URL.revokeObjectURL(u);if(v==="wait")return null;if(v==="ok"){t.mt=ty;t.chk=1;if(isFinite(Media.last)&&(ty!=="audio/mpeg"||!t.dur))t.dur=Media.last;delete t.bad;await save(t);return true}}
-  t.bad=(real||"알 수 없는 형식")+" "+[...hd.slice(0,8)].map(x=>x.toString(16).padStart(2,"0")).join("");t.chk=1;await save(t);log("재생할 수 없는 파일: "+t.title+" ("+t.bad+")");return false},
+  t.bad=(real||"unknown format")+" "+[...hd.slice(0,8)].map(x=>x.toString(16).padStart(2,"0")).join("");t.chk=1;await save(t);log("Unplayable file: "+t.title+" ("+t.bad+")");return false},
  /* ---- 구간 추출: 위치 p(0~1)에서 sec초 이상을 담은, 그 자체로 풀 수 있는 작은 파일을 만든다.
     곡 길이는 추정값일 수 있으므로 쓰지 않고, 형식별 최대 비트레이트만큼 읽는다 ---- */
  async cut(b,type,p,sec){const f={"audio/mpeg":Media.mp3,"audio/mp4":Media.mp4,"audio/wav":Media.wav,"audio/flac":Media.flac,"audio/webm":Media.webm}[type];return f?f(b,p,sec):null},
@@ -34,5 +34,5 @@ const Media={EXT:{mp3:"audio/mpeg",m4a:"audio/mp4",aac:"audio/aac",flac:"audio/f
  // 48kHz 모노 구간들을 돌려준다. 긴 곡도 구간만 읽으므로 길이 제한이 없다
  async clips(t,rate=48000,sec=10){const b=await Files.raw(t.id),type=t.mt||await Media.type(b,t.file),L=rate*sec;const dec=async x=>{const a=await new OfflineAudioContext(1,1,rate).decodeAudioData(x),n=a.numberOfChannels;return{n:a.length,cut(s,l){const o=new Float32Array(Math.max(0,Math.min(l,a.length-s)));for(let k=0;k<n;k++){const d=a.getChannelData(k);for(let i=0;i<o.length;i++)o[i]+=d[s+i]/n}return o}}};
   if(!(t.dur>0&&t.dur<sec*3)){const out=[];for(const p of t.dur>900?[.15,.35,.55,.75]:[.35,.65])try{const x=await Media.cut(b,type,p,sec+2);if(!x)break;const d=await dec(x);if(d.n<rate*sec*.6)break;out.push(d.cut(Math.min(4800,d.n-1),L))}catch(e){if(DB.gone(e))throw e;break}if(out.length)return out}
-  if(b.size>3e7||t.dur>600)throw Object.assign(new Error("구간을 읽지 못하는 형식 ("+type+")"),{final:true});let d;try{d=await dec(await b.arrayBuffer())}catch(e){if(DB.gone(e))throw e;throw Object.assign(new Error("소리를 풀 수 없음 ("+type+")"),{final:true})}
-  if(d.n<rate*2)throw Object.assign(new Error("너무 짧음"),{final:true});return d.n<L*2?[d.cut(Math.max(0,(d.n-L)>>1),L)]:[.35,.65].map(p=>d.cut(Math.min(d.n-L,Math.floor(d.n*p)),L))}};
+  if(b.size>3e7||t.dur>600)throw Object.assign(new Error("cannot read sections of "+type),{final:true});let d;try{d=await dec(await b.arrayBuffer())}catch(e){if(DB.gone(e))throw e;throw Object.assign(new Error("cannot decode ("+type+")"),{final:true})}
+  if(d.n<rate*2)throw Object.assign(new Error("too short"),{final:true});return d.n<L*2?[d.cut(Math.max(0,(d.n-L)>>1),L)]:[.35,.65].map(p=>d.cut(Math.min(d.n-L,Math.floor(d.n*p)),L))}};

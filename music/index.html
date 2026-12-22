@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ko"><head><meta charset="utf-8">
+<html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>X Music</title>
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
@@ -59,21 +59,28 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;heigh
 #toast .un{display:block;width:100%;min-height:40px;margin-top:4px;text-decoration:underline;font-weight:800}
 #sh select{-webkit-appearance:none;appearance:none;display:block;width:100%;height:46px;border-radius:12px;border:1px solid var(--line);background:#000;color:var(--tx);font:inherit;padding:0 10px;margin:4px 0 12px}#sh .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}#sh .ck{display:flex;align-items:center;gap:10px;min-height:44px}#sh .ck input{width:22px;height:22px;accent-color:var(--on)}
 #lyr .btn{width:100%;margin:16px 0 8px;font-size:17px;color:var(--tx)}#lyr small{color:var(--mu);font-size:14px;display:block}
+#np.open~#toast{bottom:auto;top:calc(var(--st) + 60px)}#sel{flex:none;background:var(--s2);margin:0 8px 6px;border-radius:14px;padding:6px 8px}#sel div{display:flex;align-items:center;gap:4px}#sel b{flex:1;padding-left:8px}#sel button{min-height:44px;padding:0 12px;font-weight:600}#sel div+div button{flex:1;padding:0 2px}#sel .d{color:var(--bad)}
+.selecting #mini,.selecting [data-more],.selecting [data-dm]{display:none}.selecting .row[data-id]::before{content:"";width:24px;height:24px;border-radius:50%;border:2px solid var(--mu);flex:none}.selecting .row.sel::before{background:var(--on);border-color:var(--on);box-shadow:inset 0 0 0 4px var(--s2)}.row.sel{background:var(--s1)}
+.row,.strip button{-webkit-touch-callout:none;touch-action:manipulation}nav button{min-width:0}nav button span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px}
+.fi{display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--line)}.fi input{width:24px;height:24px;flex:none;margin-top:2px;accent-color:var(--on)}.fi span{min-width:0}.fi b,.fi small{display:block;overflow-wrap:anywhere}.fi small{color:var(--mu)}
+#sh textarea{width:100%;border-radius:12px;border:1px solid var(--line);background:#000;color:var(--tx);font:inherit;font-size:16px;padding:10px 12px}#sh .cj{display:flex;flex:1;justify-content:space-between;gap:10px;min-height:44px;align-items:center;text-align:left;min-width:0}#sh .cj span{overflow-wrap:anywhere}#sh #lg{width:auto;margin:0}.ft{gap:2px}.ft button{min-width:0!important;padding:0 4px;font-size:13px!important}
+@media(prefers-contrast:more){:root{--mu:#e0e0e6;--line:#77777f}}
 </style></head><body>
-<header><div class="top"><button class="ib" id="back" aria-label="뒤로" hidden><svg viewBox="0 0 24 24"><path d="M15.4 4.6 8 12l7.4 7.4 1.4-1.4-6-6 6-6z"/></svg></button><h1 id="h">곡</h1>
-<button class="ib" id="add" aria-label="음악 가져오기"><svg viewBox="0 0 24 24"><path d="M11 4h2v7h7v2h-7v7h-2v-7H4v-2h7z"/></svg></button><button class="ib" id="set" aria-label="설정"><svg viewBox="0 0 24 24"><path d="M4 6h9v2H4zm13 0h3v2h-3zM14 4h2v6h-2zM4 16h3v2H4zm7 0h9v2h-9zM8 14h2v6H8z"/></svg></button></div>
-<input id="q" type="search" placeholder="제목, 가수, 초성, 분위기 검색" aria-label="검색" autocomplete="off" autocorrect="off"></header>
+<header><div class="top"><button class="ib" id="back" aria-label="Back" hidden><svg viewBox="0 0 24 24"><path d="M15.4 4.6 8 12l7.4 7.4 1.4-1.4-6-6 6-6z"/></svg></button><h1 id="h"></h1>
+<button class="ib" id="add" aria-label="Import Music"><svg viewBox="0 0 24 24"><path d="M11 4h2v7h7v2h-7v7h-2v-7H4v-2h7z"/></svg></button><button class="ib" id="set" aria-label="Settings"><svg viewBox="0 0 24 24"><path d="M4 6h9v2H4zm13 0h3v2h-3zM14 4h2v6h-2zM4 16h3v2H4zm7 0h9v2h-9zM8 14h2v6H8z"/></svg></button></div>
+<input id="q" type="search" placeholder="Search titles, artists, moods" aria-label="Search" autocomplete="off" autocorrect="off"></header>
 <div id="imp" hidden><span></span><progress max="1" value="0"></progress></div>
 <main id="m"></main>
-<div id="mini" hidden><button class="open" aria-label="재생 화면 열기"><div class="art"></div><div class="t"><b></b><small></small></div></button><button class="ib" data-a="toggle" aria-label="재생 또는 일시정지"></button><button class="ib" data-a="next" aria-label="다음 곡"></button><div id="mp"></div></div>
-<nav id="nav"></nav>
-<section id="np" aria-label="재생 화면"><div class="hd"><button class="ib" data-a="close" aria-label="닫기"><svg viewBox="0 0 24 24"><path d="m4.6 8.6 1.4-1.4 6 6 6-6 1.4 1.4L12 16z"/></svg></button><button class="ib" data-a="menu" aria-label="곡 메뉴"><svg viewBox="0 0 24 24"><path d="M5 10h4v4H5zm5 0h4v4h-4zm5 0h4v4h-4z"/></svg></button></div>
+<div id="mini" hidden><button class="open" aria-label="Open player"><div class="art"></div><div class="t"><b></b><small></small></div></button><button class="ib" data-a="toggle" aria-label="Play or pause"></button><button class="ib" data-a="next" aria-label="Next song"></button><div id="mp"></div></div>
+<div id="sel" role="toolbar" hidden><div><b></b><button data-s="a" data-l>Select All</button><button data-s="x" data-l>Done</button></div><div><button data-s="c" data-l>Copy</button><button data-s="m" data-l>Move</button><button data-s="p" data-l>Playlist</button><button data-s="d" class="d" data-l>Delete</button></div></div>
+<nav id="nav" aria-label="X Music"></nav>
+<section id="np" aria-label="Player"><div class="hd"><button class="ib" data-a="close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="m4.6 8.6 1.4-1.4 6 6 6-6 1.4 1.4L12 16z"/></svg></button><button class="ib" data-a="menu" aria-label="Menu"><svg viewBox="0 0 24 24"><path d="M5 10h4v4H5zm5 0h4v4h-4zm5 0h4v4h-4z"/></svg></button></div>
 <div id="stage"><div id="cover" class="art"></div><div id="lyr" hidden></div></div>
-<div class="ti"><div><b></b><span></span></div><button class="ib" data-a="like" aria-label="좋아요"></button></div>
-<input type="range" id="sk" min="0" max="1000" value="0" aria-label="재생 위치"><div class="tm"><span id="t0">0:00</span><span id="t1">0:00</span></div>
-<div class="ct"><button class="ib sm" data-a="shuffle" aria-label="셔플"></button><button class="ib" data-a="prev" aria-label="이전 곡"></button><button id="pp" data-a="toggle" aria-label="재생 또는 일시정지"></button><button class="ib" data-a="next" aria-label="다음 곡"></button><button class="ib sm" data-a="repeat" aria-label="반복"></button></div>
-<div class="ft"><button data-a="lyrics">가사</button><button data-a="speed">1x</button><button data-a="sleep">타이머</button><button data-a="queue">재생 순서</button></div></section>
+<div class="ti"><div><b></b><span></span></div><button class="ib" data-a="like" aria-label="Favorite"></button></div>
+<input type="range" id="sk" min="0" max="1000" value="0" aria-label="Position"><div class="tm"><span id="t0">0:00</span><span id="t1">0:00</span></div>
+<div class="ct"><button class="ib sm" data-a="shuffle" aria-label="Shuffle"></button><button class="ib" data-a="prev" aria-label="Previous song"></button><button id="pp" data-a="toggle" aria-label="Play or pause"></button><button class="ib" data-a="next" aria-label="Next song"></button><button class="ib sm" data-a="repeat" aria-label="Repeat"></button></div>
+<div class="ft"><button data-a="lyrics" data-l>Lyrics</button><button data-a="chapters" data-l>Chapters</button><button data-a="speed">1x</button><button data-a="sleep" data-l>Timer</button><button data-a="queue" data-l>Up Next</button></div></section>
 <div id="sh" hidden><div role="dialog" aria-modal="true"></div></div><div id="toast" role="status" hidden></div>
 <input type="file" id="fdir" webkitdirectory multiple hidden><input type="file" id="ffile" multiple accept=".mp3,.m4a,.aac,.flac,.wav,.aif,.aiff,.caf,.ogg,.opus,.lrc,audio/*" hidden>
 <input type="file" id="fbak" accept=".json,application/json" hidden><audio id="au" playsinline preload="auto"></audio>
-<script src="tags.js?v=20"></script><script src="store.js?v=20"></script><script src="media.js?v=20"></script><script src="base.js?v=20"></script><script src="player.js?v=20"></script><script src="import.js?v=20"></script><script src="ai.js?v=20"></script><script src="ui.js?v=20"></script><script src="main.js?v=20"></script></body></html>
+<script src="lang.js?v=30"></script><script src="tags.js?v=30"></script><script src="store.js?v=30"></script><script src="media.js?v=30"></script><script src="base.js?v=30"></script><script src="online.js?v=30"></script><script src="player.js?v=30"></script><script src="import.js?v=30"></script><script src="library.js?v=30"></script><script src="ai.js?v=30"></script><script src="ui.js?v=30"></script><script src="main.js?v=30"></script></body></html>
