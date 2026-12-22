@@ -41,7 +41,7 @@ function seek(s){if(lazy){resume=s;return tick()}own=s;last=s;au.currentTime=s;p
 // 곡의 끝 = 우리가 옮기지 않았는데 처음으로 돌아간 순간. 길이(duration)는 mp3에서 추정값일 수 있어 판단에 쓰지 않는다
 au.addEventListener("seeking",()=>{if(holding)return;const to=au.currentTime,mine=own!==null&&Math.abs(to-own)<1;own=null;if(mine||!(last>3&&to<1.5&&last-to>2)){last=to;return}last=to;ended()});
 // 멈춤 처리는 이 한 곳에서만 한다. 오류가 났거나 재생 중인데 9초 동안 진행이 없으면: 첫 번째는 그 자리에서 다시 열고, 같은 곡에서 또 그러면 다음 곡
-let badId=null,badAt=0,seenAt=-1,still=0;function trouble(msg){if(holding||lazy||!curId||!want)return;const again=badId===curId&&Date.now()-badAt<9e4;badId=curId;badAt=Date.now();still=0;log(msg+(again?", skipping: ":", reopening: ")+cur()?.title+why());if(again){++tok;return skip()}drop(curId);jump(P.i,"auto",last>1?last:from)}
+let badId=null,badAt=0,seenAt=-1,still=0;function trouble(msg){if(holding||lazy||!curId||!want)return;const again=badId===curId&&Date.now()-badAt<9e4;badId=curId;badAt=Date.now();still=0;log(msg+(again?", skipping: ":", reopening: ")+cur()?.title+why());if(again){++tok;const t=T.get(curId);if(t&&isV(t)||P.q.length===1&&t){want=false;holding=false;au.pause();paint();return Insp.explain(t).then(()=>{if(P.q.length>1&&peek(1)>=0&&(document.hidden||$("#sh").hidden))go(1,true)})}return skip()}drop(curId);jump(P.i,"auto",last>1?last:from)}
 au.addEventListener("error",()=>{if(last>0&&au.getAttribute("src"))trouble("Playback error")});
 setInterval(()=>{if(holding||lazy||!want||au.paused||!curId){still=0;return}const c=au.currentTime;still=c===seenAt?still+1:0;seenAt=c;if(still>=3)trouble("Playback stalled")},3000);
 au.addEventListener("ended",()=>{if(!holding)ended()});
@@ -60,6 +60,6 @@ function pos(){if(!MS||holding)return;try{if(isFinite(au.duration)&&au.duration>
 const chapName=t=>{const i=chapAt(t,lazy?resume:au.currentTime);return i>=0?t.ch[i][1]:""};
 async function meta(){const t=cur();if(!t||!MS||!self.MediaMetadata)return;const m=a=>{MS.metadata=new MediaMetadata({title:chapName(t)||t.title,artist:chapName(t)?t.title:t.artist||UNK(),album:t.album,artwork:a?[{src:a,sizes:"512x512",type:"image/jpeg"}]:[{src:"icon-512.png",sizes:"512x512",type:"image/png"}]})};m(artC.get(t.art)||"");if(t.art&&!artC.get(t.art)){const a=await art(t.art);if(curId===t.id&&a)m(a)}}
 const mix=a=>{for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
-let base=[];function playIds(ids,id,sh){if(!ids.length)return;base=[...ids];if(sh!==undefined){P.shuffle=sh;kv.set("shuffle",sh)}
+let base=[];function playIds(ids,id,sh){if(!ids.length)return;const bt=T.get(id||(ids.length===1?ids[0]:""));if(bt&&/^vi:/.test(bt.bad||""))return Insp.show(bt);base=[...ids];if(sh!==undefined){P.shuffle=sh;kv.set("shuffle",sh)}
  if(P.shuffle){const f=id||ids[Math.random()*ids.length|0];P.q=[f,...mix(ids.filter(x=>x!==f))];jump(0)}else{P.q=[...ids];jump(id?ids.indexOf(id):0)}}
 function setShuffle(){P.shuffle=!P.shuffle;kv.set("shuffle",P.shuffle);if(!base.length)base=[...P.q];if(P.shuffle)P.q=[curId,...mix(P.q.filter(x=>x!==curId))];else{const s=new Set(P.q);P.q=base.filter(x=>s.has(x));for(const x of s)if(!P.q.includes(x))P.q.push(x)}P.i=Math.max(0,P.q.indexOf(curId));saveQ();prepare();paint()}

@@ -13,6 +13,7 @@
 | video.js | Music videos: the audio element keeps time, a muted video element follows it; captions, full screen, thumbnails |
 | drive.js, gdrive.html | Google Drive browse and download (user's own OAuth Client ID, read-only scope, 8 MB verified pieces, resume) |
 | radio.js | Internet radio from Radio Browser |
+| inspect.js | Looks inside MP4/MOV: protection, codec, damaged data. Explains why a video can't play |
 | check.js, check-worker.js | File check: content hashes, container walk, damage, silence, loudness, Chromaprint matching |
 | files.js | Import chooser, check results, Set Aside, Quick Launch |
 | studio.js | Sound Studio (Web Audio), meters, waveform, A-B repeat, audio details, picture settings |
@@ -42,7 +43,11 @@
 20. A row is a plain box with a `.hit` button and a menu button beside it. Never nest buttons. axe-core (WCAG 2.2 AA) must report nothing.
 21. New settings that users would miss belong in `PREFS` (backup), with a value check in `restorePrefs`.
 
+22. WebKit bug (tested Dec 22, 2026): saving a `slice()` or a joined copy of a picked file to IndexedDB stores the original bytes instead. Always store the picked file itself. Corrections go in `track.fix` and are applied in `Files.raw`.
+23. A video is refused at import only for a proven cause (DRM, unreadable data, codec the device denies). A playback error without a cause is explained but never marks the file as broken.
+24. The worker measures one song at a time (`Check.lock`). A failed measurement is tried again once per app version.
+
 ## Open items
 - No gapless playback. Changing the source at the end of a song leaves a short gap.
 - Equalizer stops when the screen locks.
-- The Linux test engine sometimes deadlocks on the 237 MB video or refuses it. Check long videos on an iPhone.
+- The Linux test engine can't open video files over about 2 MB, even without this app. Use small clips in tests and check long videos on an iPhone.

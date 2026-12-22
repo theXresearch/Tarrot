@@ -55,6 +55,8 @@ async def main():
   # select, copy, paste, folders
   await E("ids=null;window.K=[...T.keys()];tab='folders';sub=null;hold2(K.slice(0,2),'copy');openDir('Music')");await W(200);await g.locator("[data-ps]").click();await W(500);n=await E("T.size");ok("files","copy makes 2 more without extra storage",n==27 and await E("[...T.values()].filter(t=>t.src).length")==2);sz=await E("read('files',o=>o.count())");ok("files","copies share audio",sz==25,sz)
   await E("(async()=>{const s=[...T.values()].find(t=>t.src);window.CP=s.id;const o=T.get(s.src);await trash(o);await purge(o)})()");await W(300);await E("playIds([CP])");await W(1200);ok("files","copy survives original's permanent delete",await E("!au.paused&&au.currentTime>.3"))
+  for v in("tab='home';sub=null","tab='songs';sub=null","tab='albums';sub=null","tab='artists';sub=null","tab='videos';sub=null","tab='folders';sub=null","tab='lists';sub=null","sub={kind:'tidy',n:'x'}","sub={kind:'check',n:'x'}","sub={kind:'aside',n:'x'}","sub={kind:'radio',n:'x'}","sub={kind:'smart',k:'like',n:'x'}"):
+   e=await E("()=>{try{closeNP();shut();%s;render();return $('#m').children.length?'':'empty'}catch(e){return e.message}}"%v);ok("screens",v,e=="",e)
   # chapters
   t=await E("parseList('00:03 Intro\\n0:10 - Second Song\\n1. 00:20 Third',30)");ok("chapters","paste track list",t==[[3,"Intro"],[10,"Second Song"],[20,"Third"]],t)
   # backup and restore into an empty app
