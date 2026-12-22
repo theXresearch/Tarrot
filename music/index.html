@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>X Music</title>
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="X Music">
+<meta name="theme-color" content="#000000">
+<link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" href="icon-192.png">
+<style>
+:root{--bg:#000;--s1:#141416;--s2:#222226;--line:#2c2c31;--tx:#fff;--mu:#b0b0b8;--on:#ffd23f;--bad:#ff7a70;--st:env(safe-area-inset-top);--sb:env(safe-area-inset-bottom)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--tx);font:17px/1.4 -apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;overscroll-behavior:none}
+body{display:flex;flex-direction:column;height:100dvh;overflow:hidden;-webkit-user-select:none;user-select:none}
+button,input{font:inherit;color:inherit}button{background:none;border:0;padding:0;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:2px solid var(--on);outline-offset:2px}
+svg{width:24px;height:24px;fill:currentColor;display:block}[hidden]{display:none!important}
+header{padding:calc(var(--st) + 10px) 16px 8px;flex:none}
+.top{display:flex;align-items:center;gap:4px;min-height:44px}.top h1{font-size:28px;font-weight:800;margin:0;flex:1;letter-spacing:-.02em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ib{width:44px;height:44px;display:grid;place-items:center;border-radius:50%;flex:none}.ib:active{background:var(--s2)}
+#q{width:100%;height:42px;border:0;border-radius:12px;background:var(--s2);padding:0 14px;margin-top:6px;font-size:17px}#q::placeholder{color:var(--mu)}
+main{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:0 0 16px}
+.bar{display:flex;gap:10px;padding:8px 16px 12px;align-items:center}
+.btn{height:46px;border-radius:12px;background:var(--s2);font-weight:700;flex:1;display:flex;align-items:center;justify-content:center;gap:8px;padding:0 14px}
+.btn.p{background:var(--on);color:#000}.btn.d{color:var(--bad)}.btn:active{opacity:.7}
+.meta{display:flex;justify-content:space-between;align-items:center;color:var(--mu);font-size:15px;padding:0 16px 6px}.meta button{min-height:36px;color:var(--tx)}
+.row{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:7px 4px 7px 16px;min-height:62px;content-visibility:auto;contain-intrinsic-size:auto 62px}
+.row:active{background:var(--s1)}.row .t{flex:1;min-width:0;text-align:left}.row b,.row small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row b{font-weight:600}.row small{color:var(--mu);font-size:14px}.row.on b{color:var(--on)}
+.art{width:48px;height:48px;border-radius:8px;background:var(--s2) center/cover;flex:none;display:grid;place-items:center;color:#777781}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:18px 14px;padding:4px 16px}.grid button{text-align:left;min-width:0}.grid .art{width:100%;height:auto;aspect-ratio:1;margin-bottom:7px;border-radius:12px}.grid .art svg{width:40px;height:40px}
+.grid b,.grid small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.grid small{color:var(--mu);font-size:14px}
+h2{font-size:19px;margin:20px 16px 4px}
+.empty{padding:36px 24px;text-align:center;color:var(--mu)}.empty b{display:block;color:var(--tx);font-size:21px;margin-bottom:8px}.empty .btn{width:100%;margin-top:12px;color:var(--tx)}.empty .btn.p{color:#000}
+#mini{flex:none;margin:0 8px 6px;background:var(--s2);border-radius:14px;display:flex;align-items:center;padding:7px 4px 7px 8px;position:relative;overflow:hidden}
+#mini .open{display:flex;align-items:center;gap:10px;flex:1;min-width:0;text-align:left}#mini .art{width:44px;height:44px}#mini b,#mini small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#mini small{color:var(--mu);font-size:14px}#mini .t{min-width:0}
+#mp{position:absolute;left:0;bottom:0;height:2px;background:var(--on);width:0}
+nav{flex:none;display:flex;border-top:1px solid var(--line);padding-bottom:max(var(--sb),6px)}nav button{flex:1;height:52px;font-size:12px;color:var(--mu);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}nav button[aria-current=true]{color:var(--tx);font-weight:700}
+#np{position:fixed;inset:0;background:#000;z-index:5;display:flex;flex-direction:column;padding:calc(var(--st) + 4px) 24px calc(var(--sb) + 14px);transform:translateY(100%);visibility:hidden;transition:transform .28s cubic-bezier(.2,.8,.2,1),visibility 0s .28s}
+#np.open{transform:none;visibility:visible;transition:transform .28s cubic-bezier(.2,.8,.2,1)}@media(prefers-reduced-motion:reduce){#np{transition:none!important}}
+#np .hd{display:flex;justify-content:space-between;margin:0 -12px}
+#stage{flex:1;min-height:0;display:grid;place-items:center;container-type:size}#cover{width:min(100cqw,100cqh);height:min(100cqw,100cqh);border-radius:18px}#cover svg{width:88px;height:88px}
+#lyr{width:100%;height:100%;overflow-y:auto;font-size:21px;font-weight:600;line-height:1.55;color:#85858e;white-space:pre-wrap;padding:20px 0}#lyr p{margin:0 0 12px}#lyr p.on{color:var(--tx)}#lyr.plain{color:var(--tx);font-weight:500;font-size:18px}
+#np .ti{display:flex;align-items:center;gap:8px;margin-top:16px}#np .ti div{flex:1;min-width:0}#np .ti b{display:block;font-size:22px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}#np .ti span{color:var(--mu);display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:32px;background:none;margin:8px 0 0;--p:0%}
+input[type=range]::-webkit-slider-runnable-track{height:5px;border-radius:3px;background:linear-gradient(to right,var(--on) var(--p),#44444b var(--p))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;border-radius:50%;background:#fff;margin-top:-6.5px}
+.tm{display:flex;justify-content:space-between;color:var(--mu);font-size:13px;font-variant-numeric:tabular-nums}
+.ct{display:flex;justify-content:space-between;align-items:center;margin:10px -6px}.ct .ib{width:52px;height:52px}.ct svg{width:34px;height:34px}.ct .sm svg{width:24px;height:24px}
+#pp{width:76px;height:76px;border-radius:50%;background:#fff;color:#000;display:grid;place-items:center}#pp svg{width:40px;height:40px}
+.act{color:var(--on)!important}.ft{display:flex;justify-content:space-around;margin-top:4px}.ft button{min-height:44px;min-width:64px;color:var(--mu);font-size:14px;font-weight:600}
+#sh{position:fixed;inset:0;background:#000a;z-index:9;display:flex;align-items:flex-end}#sh>div{background:var(--s1);width:100%;max-height:84dvh;overflow-y:auto;border-radius:20px 20px 0 0;padding:18px 16px calc(var(--sb) + 16px)}
+#sh h3{margin:0 0 10px;font-size:20px}#sh p{color:var(--mu);margin:6px 0 12px;font-size:16px}#sh .li{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;text-align:left;min-height:50px;border-top:1px solid var(--line);padding:8px 2px}#sh .li small{color:var(--mu)}
+#sh input[type=text]{width:100%;height:46px;border-radius:12px;border:1px solid var(--line);background:#000;padding:0 12px;margin:4px 0 12px}#sh .btn{width:100%;margin-top:8px}#sh ol{padding-left:22px;margin:8px 0}#sh ol li{margin:8px 0}
+#toast{position:fixed;left:16px;right:16px;bottom:calc(var(--sb) + 150px);z-index:20;background:#fff;color:#000;border-radius:12px;padding:12px 16px;font-weight:600;text-align:center}
+#imp{flex:none;padding:10px 16px;background:var(--s1);font-size:15px}#imp progress{width:100%;height:6px;accent-color:var(--on);display:block;margin-top:6px}
+</style></head><body>
+<header><div class="top"><button class="ib" id="back" aria-label="뒤로" hidden><svg viewBox="0 0 24 24"><path d="M15.4 4.6 8 12l7.4 7.4 1.4-1.4-6-6 6-6z"/></svg></button><h1 id="h">곡</h1>
+<button class="ib" id="add" aria-label="음악 가져오기"><svg viewBox="0 0 24 24"><path d="M11 4h2v7h7v2h-7v7h-2v-7H4v-2h7z"/></svg></button><button class="ib" id="set" aria-label="설정"><svg viewBox="0 0 24 24"><path d="M4 6h9v2H4zm13 0h3v2h-3zM14 4h2v6h-2zM4 16h3v2H4zm7 0h9v2h-9zM8 14h2v6H8z"/></svg></button></div>
+<input id="q" type="search" placeholder="제목, 가수, 앨범, 초성 검색" aria-label="검색" autocomplete="off" autocorrect="off"></header>
+<div id="imp" hidden><span></span><progress max="1" value="0"></progress></div>
+<main id="m"></main>
+<div id="mini" hidden><button class="open" aria-label="재생 화면 열기"><div class="art"></div><div class="t"><b></b><small></small></div></button><button class="ib" data-a="toggle" aria-label="재생 또는 일시정지"></button><button class="ib" data-a="next" aria-label="다음 곡"></button><div id="mp"></div></div>
+<nav id="nav"></nav>
+<section id="np" aria-label="재생 화면"><div class="hd"><button class="ib" data-a="close" aria-label="닫기"><svg viewBox="0 0 24 24"><path d="m4.6 8.6 1.4-1.4 6 6 6-6 1.4 1.4L12 16z"/></svg></button><button class="ib" data-a="menu" aria-label="곡 메뉴"><svg viewBox="0 0 24 24"><path d="M5 10h4v4H5zm5 0h4v4h-4zm5 0h4v4h-4z"/></svg></button></div>
+<div id="stage"><div id="cover" class="art"></div><div id="lyr" hidden></div></div>
+<div class="ti"><div><b></b><span></span></div><button class="ib" data-a="like" aria-label="좋아요"></button></div>
+<input type="range" id="sk" min="0" max="1000" value="0" aria-label="재생 위치"><div class="tm"><span id="t0">0:00</span><span id="t1">0:00</span></div>
+<div class="ct"><button class="ib sm" data-a="shuffle" aria-label="셔플"></button><button class="ib" data-a="prev" aria-label="이전 곡"></button><button id="pp" data-a="toggle" aria-label="재생 또는 일시정지"></button><button class="ib" data-a="next" aria-label="다음 곡"></button><button class="ib sm" data-a="repeat" aria-label="반복"></button></div>
+<div class="ft"><button data-a="lyrics">가사</button><button data-a="speed">1x</button><button data-a="sleep">타이머</button><button data-a="queue">재생 순서</button></div></section>
+<div id="sh" hidden><div role="dialog" aria-modal="true"></div></div><div id="toast" role="status" hidden></div>
+<input type="file" id="fdir" webkitdirectory multiple hidden><input type="file" id="ffile" multiple accept=".mp3,.m4a,.aac,.flac,.wav,.aif,.aiff,.caf,.ogg,.opus,.lrc,audio/*" hidden>
+<audio id="au" playsinline preload="auto"></audio>
+<script src="tags.js"></script><script src="app.js"></script></body></html>
