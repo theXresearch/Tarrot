@@ -6,7 +6,7 @@ function choose(files){const have=new Set([...T.values()].filter(t=>!t.bad).map(
  for(const f of files){if(f.name.startsWith("."))continue;const p=(f.webkitRelativePath||f.name).normalize("NFC").split("/").slice(0,-1).join("/");if(SUBS.test(f.name)){side.push(f);continue}if(!PLAYS.test(f.name)&&!NOVID.test(f.name))continue;const k=srcKey(f),st=NOVID.test(f.name)?"no":have.has(k)?"in":del.has(k)?"del":"new";it.push({f,p,st,on:st==="new"})}
  if(!it.length)return toast(L("No music files found"));
  it.sort((a,b)=>cmp(a.p,b.p)||cmp(a.f.name,b.f.name));let root=it[0].p;for(const x of it)while(!inDir(x.p,root))root=parent(root);const top=it[0].p.split("/")[0],src=new Set(it.map(x=>srcKey(x.f)));
- Pk={it,side,root,d:root,top,left:top?lib().filter(t=>!t.src&&inDir(t.path,top)&&!src.has(key(t))):[]};sub={kind:"pick",n:L("Choose Music")};render();$("#m").scrollTop=0}
+ Pk={it,side,root,d:root,top,left:top?lib().filter(t=>!t.src&&inDir(t.path,top)&&!src.has(key(t))):[]};open_({kind:"pick",n:L("Choose Music")})}
 const pkIn=d=>Pk.it.filter(x=>inDir(x.p,d)),tri=a=>{const c=a.filter(x=>x.st!=="no"),n=c.filter(x=>x.on).length;return!n?"":n===c.length?"on":"half"};
 function pickView(m){Pk.left=Pk.left.filter(t=>!t.aside&&T.has(t.id));const d=Pk.d,here=Pk.it.filter(x=>x.p===d),ds=[...new Set(pkIn(d).filter(x=>x.p!==d).map(x=>{const r=d?x.p.slice(d.length+1):x.p;return(d?d+"/":"")+r.split("/")[0]}))].sort(cmp),sel=Pk.it.filter(x=>x.on),sz=sel.reduce((a,x)=>a+x.f.size,0),nw=Pk.it.filter(x=>x.st==="new").length,inn=Pk.it.filter(x=>x.st==="in").length,ST={new:L("New"),in:L("In the app"),del:L("Deleted before"),no:L("iPhone can't play this format")};shown=[];
  const cnt=p=>{const a=pkIn(p),n=a.filter(x=>x.st==="new").length,i=a.filter(x=>x.st==="in").length;return[n&&L("{n} new",{n}),i&&L("{n} in the app",{n:i}),mb(a.reduce((s,x)=>s+x.f.size,0))].filter(Boolean).join(", ")};
@@ -18,8 +18,8 @@ function pickView(m){Pk.left=Pk.left.filter(t=>!t.aside&&T.has(t.id));const d=Pk
  const re=()=>{const y=m.scrollTop;pickView(m);m.scrollTop=y};
  $$("[data-pc]",m).forEach(b=>b.onclick=e=>{e.stopPropagation();const a=pkIn(ds[b.dataset.pc]).filter(x=>x.st!=="no"),on=tri(a)!=="on";a.forEach(x=>x.on=on);re()});$$("[data-pd]",m).forEach(b=>b.onclick=e=>{e.stopPropagation();Pk.d=ds[b.dataset.pd];pickView(m);m.scrollTop=0});
  big.onclick=e=>{const b=e.target.closest("[data-pf]");if(!b)return;const x=Pk.it[b.dataset.pf];x.on=!x.on;re()};
- $$("[data-pk]",m).forEach(b=>b.onclick=async()=>{const k=b.dataset.pk,a=pkIn(d).filter(x=>x.st!=="no");if(k==="x"){Pk=null;sub=null;return render()}if(k==="left"){return setAside(Pk.left,"gone")}
-  if(k==="go"){let free=Infinity;try{const e=await navigator.storage.estimate();free=e.quota-e.usage}catch(e){}if(sz*1.02>free)return toast(L("Not enough space. {a} selected, {b} free.",{a:mb(sz),b:mb(free)}));const fs=[...sel.map(x=>x.f),...Pk.side];for(const x of sel)if(x.st==="del"){const kk=srcKey(x.f);gone.set.delete(kk);for(const t of[...Tr.values()])if(key(t)===kk)await untrash(t)}gone.save();Pk=null;sub=null;render();return importFiles(fs)}
+ $$("[data-pk]",m).forEach(b=>b.onclick=async()=>{const k=b.dataset.pk,a=pkIn(d).filter(x=>x.st!=="no");if(k==="x"){Pk=null;return goBack()}if(k==="left"){return setAside(Pk.left,"gone")}
+  if(k==="go"){let free=Infinity;try{const e=await navigator.storage.estimate();free=e.quota-e.usage}catch(e){}if(sz*1.02>free)return toast(L("Not enough space. {a} selected, {b} free.",{a:mb(sz),b:mb(free)}));const fs=[...sel.map(x=>x.f),...Pk.side];for(const x of sel)if(x.st==="del"){const kk=srcKey(x.f);gone.set.delete(kk);for(const t of[...Tr.values()])if(key(t)===kk)await untrash(t)}gone.save();Pk=null;goBack();return importFiles(fs)}
   a.forEach(x=>x.on=k==="all"||k==="new"&&x.st==="new");re()})}
 function pickUp(){if(Pk&&Pk.d!==Pk.root){Pk.d=parent(Pk.d);render();return true}Pk=null;return false}
 /* ---- Set Aside: out of every list and queue, still in the app, one tap to put back ---- */
@@ -33,7 +33,7 @@ function asideView(m){const a=asides(),W={same:L("Exact copy"),near:L("Same reco
  $$("[data-as]",m).forEach(b=>b.onclick=()=>b.dataset.as==="back"?gate("chg",L("Put All Back"),L("{n} songs",{n:a.length})+": "+names(a),L("Put Back"),()=>putBack(a)):delMany(a.map(t=>t.id)))}
 /* ---- Check results ---- */
 const qual=t=>esc([(t.codec||t.file.split(".").pop().toUpperCase()).split(",").slice(0,2).join(","),Check.kbps(t)?Check.kbps(t)+" kbps":"",isV(t)&&t.vh?t.vh+"p":"",t.dur?fmt(t.dur):"",mb(t.size)].filter(Boolean).join(", "));
-const openCheck=()=>{sub={kind:"check",n:L("Check Files")};render();$("#m").scrollTop=0};
+const openCheck=()=>open_({kind:"check",n:L("Check Files")});
 // The kept file takes over everything the others had: playlists, favorite, play counts, and any missing info
 async function resolve(g,keep,act,why){const out=g.filter(t=>t!==keep),old={...keep},ol=lists.map(l=>[l,l.ids&&[...l.ids]]),ids=new Set(out.map(t=>t.id)),qi=P.q.map(i=>ids.has(i)?keep.id:i);
  for(const t of out){keep.like=keep.like||t.like;keep.plays+=t.plays;keep.last=Math.max(keep.last,t.last);for(const k of["artist","album","albumArtist","genre","year","no","art","lyrics","ch"])if(!keep[k]&&t[k])keep[k]=t[k]}await save(keep);

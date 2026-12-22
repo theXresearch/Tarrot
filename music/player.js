@@ -30,7 +30,7 @@ function start(id,u,play,at,again){const auto=play==="auto",my=tok;holding=false
   await hold();if(my!==tok)return;drop(id);if(!again){try{const n=await url(id);if(my===tok)start(id,n,play,at,true)}catch(x){if(my===tok)skip()}return}skip()})}
  meta();paint();saveQ();prepare()}
 function skip(){if(++fails<Math.min(5,P.q.length)){toast(L("Skipping a file that can't play"));go(1,true)}else{holding=false;want=false;au.pause();paint()}}
-async function jump(j,play=true,at=0){if(j<0||j>=P.q.length)return;const id=P.q[j],my=++tok,lt=trk(id);if(lt&&lt.live)at=0;if(!at&&lt&&lt.dur>(lt.kind==="v"?600:LONG)&&lt.at>30&&lt.at<lt.dur-60&&id!==curId){at=lt.at;toast(L("Resumed at {t}",{t:fmt(at)}))}P.i=j;if(urls.has(id))return start(id,urls.get(id),play,at);
+async function jump(j,play=true,at=0){if(j<0||j>=P.q.length)return;const id=P.q[j],my=++tok,lt=trk(id);if(lt&&lt.live)at=0;if(!at&&lt&&kv.get("resume",true)&&lt.dur>(lt.kind==="v"?600:LONG)&&lt.at>30&&lt.at<lt.dur-60&&id!==curId){at=lt.at;toast(L("Resumed at {t}",{t:fmt(at)}))}P.i=j;if(urls.has(id))return start(id,urls.get(id),play,at);
  if(play&&(play==="auto"||document.hidden)){log("Not ready, holding with silence: "+trk(id)?.title);hold()}
  for(let n=0;n<6;n++){try{const u=await url(id);if(my===tok)start(id,u,play,at);return}catch(e){if(my!==tok)return;log("File read failed "+(n+1)+": "+(e.message||e.name));if(!document.hidden&&n>0)break;await nap(1500);if(my!==tok)return}}
  toast(L("Couldn't open the file"));if(play)skip()}

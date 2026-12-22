@@ -6,13 +6,16 @@
 | media.js, tags.js | Format detection, tags, section extraction |
 | player.js | Playback, lock screen, one stall handler (`trouble`) |
 | ui.js, base.js, import.js, main.js | Screens, import and sync, start-up |
+| home.js | Home: Daily Mix, time-of-day card, shelves, care items |
+| settings.js | All options, grouped by topic. Layout trial |
+| gestures.js | One-handed swipes. Every gesture also has a button |
 | ai.js, ai-worker.js | Classification, mood search, Tidy Up, backup |
 
 | library.js | Folders, long press, multi-select, copy/move/paste, chapters |
 | online.js | MusicBrainz and Cover Art Archive |
 | video.js | Music videos: the audio element keeps time, a muted video element follows it; captions, full screen, thumbnails |
 | drive.js, gdrive.html | Google Drive browse and download (user's own OAuth Client ID, read-only scope, 8 MB verified pieces, resume) |
-| radio.js | Internet radio from Radio Browser |
+| radio.js | Radio tab: own stations, recent, search by region and genre (Radio Browser) |
 | inspect.js | Looks inside MP4/MOV: protection, codec, damaged data. Explains why a video can't play |
 | check.js, check-worker.js | File check: content hashes, container walk, damage, silence, loudness, Chromaprint matching |
 | files.js | Import chooser, check results, Set Aside, Quick Launch |
@@ -46,6 +49,11 @@
 22. WebKit bug (tested Dec 22, 2026): saving a `slice()` or a joined copy of a picked file to IndexedDB stores the original bytes instead. Always store the picked file itself. Corrections go in `track.fix` and are applied in `Files.raw`.
 23. A video is refused at import only for a proven cause (DRM, unreadable data, codec the device denies). A playback error without a cause is explained but never marks the file as broken.
 24. The worker measures one song at a time (`Check.lock`). A failed measurement is tried again once per app version.
+25. Go deeper only with `open_(sub)`, return with `back()`, switch screens with `toTab(k)`. Never set `tab` or `sub` directly in app code, or the way back is lost.
+26. Lists sort through `sorted(ts, context)`. Each context keeps its own field and direction. A row always shows the playing time in its own column; details belong in the song menu.
+27. Options live in `SET` (settings.js) only. A sheet shows actions, not options.
+28. iOS gives safe areas in unscaled points. Divide by `screen.width / innerWidth` (`fit()`), or Larger Text leaves a gap at the top.
+29. Set `scrollTop` only after an element is visible. On a hidden element it is ignored.
 
 ## Open items
 - No gapless playback. Changing the source at the end of a song leaves a short gap.
