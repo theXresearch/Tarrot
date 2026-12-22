@@ -1,5 +1,5 @@
 "use strict";
-const VER="5.0";
+const VER="5.1";
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const I={shield:'<svg viewBox="0 0 24 24"><path fill-rule="evenodd" d="M12 2l8 3v6c0 5-3.400 9-8 11-4.600-2-8-6-8-11V5zm-1.200 13.500 6-6-1.400-1.400-4.600 4.600-2.200-2.200-1.400 1.400z"/></svg>',box:'<svg viewBox="0 0 24 24"><path fill-rule="evenodd" d="M3 4h18v5h-1v11H4V9H3zm6 8v2h6v-2z"/></svg>',bin:'<svg viewBox="0 0 24 24"><path d="M9 3h6l1 2h4v2H4V5h4zM6 9h12l-1 12H7z"/></svg>',note:'<svg viewBox="0 0 24 24"><path d="M9 4v10.6A3.5 3.5 0 1 0 11 18V8h7V4z"/></svg>',play:'<svg viewBox="0 0 24 24"><path d="M7 4v16l13-8z"/></svg>',pause:'<svg viewBox="0 0 24 24"><path d="M6 4h4v16H6zm8 0h4v16h-4z"/></svg>',next:'<svg viewBox="0 0 24 24"><path d="M4 5v14l10-7zm11 0h3v14h-3z"/></svg>',prev:'<svg viewBox="0 0 24 24"><path d="M20 5v14l-10-7zM6 5h3v14H6z"/></svg>',
@@ -12,10 +12,14 @@ const mb=n=>n>1e9?(n/1e9).toFixed(1)+" GB":n<1e6?Math.ceil(n/1e3)+" KB":Math.rou
 const cmp=new Intl.Collator([lang,"en","ko"],{numeric:true,sensitivity:"base"}).compare;
 let tt,undoTill=0;function toast(s){if(Date.now()<undoTill&&!$("#toast").hidden)return; // never hide a visible Undo
  const e=$("#toast");e.textContent=s;e.hidden=false;clearTimeout(tt);tt=setTimeout(()=>e.hidden=true,3000)}
-function sheet(html){if(Date.now()>undoTill)$("#toast").hidden=true;$("#sh>div").innerHTML=html;$("#sh>div").scrollTop=0;$("#sh").hidden=false;return $("#sh>div")}
+function sheet(html){if(Date.now()>undoTill)$("#toast").hidden=true;$("#sh>div").onclick=null;$("#sh>div").innerHTML=html;$("#sh>div").scrollTop=0;$("#sh").hidden=false;return $("#sh>div")}
 const shut=()=>{$("#sh").hidden=true};$("#sh").onclick=e=>{if(e.target.id==="sh")shut()};
 function ask(title,val,cb){const d=sheet(`<h3>${esc(title)}</h3><input type="text" value="${esc(val)}"><button class="btn p">${L("Save")}</button><button class="btn">${L("Cancel")}</button>`);const i=$("input",d);i.focus();const b=$$(".btn",d);b[0].onclick=()=>{const v=i.value.trim();if(v){shut();cb(v)}};b[1].onclick=shut}
-function sure(title,msg,yes,cb){const d=sheet(`<h3>${esc(title)}</h3><p>${esc(msg)}</p><button class="btn d">${esc(yes)}</button><button class="btn">${L("Cancel")}</button>`);const b=$$(".btn",d);b[0].onclick=()=>{shut();cb()};b[1].onclick=shut}
+/* Every delete or change goes through gate(). "del" and "chg" follow the switches in Settings. Permanent deletion calls sure() directly and always asks. */
+const Ask={del:kv.get("ask.del",true),chg:kv.get("ask.chg",true),set(k,v){Ask[k]=v;kv.set("ask."+k,v)}};
+const names=ts=>ts.slice(0,3).map(t=>t.title).join(", ")+(ts.length>3?" "+L("and {n} more",{n:ts.length-3}):"");
+function gate(kind,title,msg,yes,cb,no){if(!Ask[kind])return cb();sure(title,msg,yes,cb,no,kind==="chg")}
+function sure(title,msg,yes,cb,no,soft){const d=sheet(`<h3>${esc(title)}</h3><p style="white-space:pre-line">${esc(msg)}</p><button class="btn ${soft?"p":"d"}">${esc(yes)}</button><button class="btn">${L("Cancel")}</button>`);const b=$$(".btn",d);b[0].onclick=()=>{shut();cb()};b[1].onclick=()=>{shut();no&&no()}}
 const artC=new Map();async function art(k){if(!k)return"";if(artC.has(k))return artC.get(k);const v=await get("art",k).catch(()=>"")||"";if(artC.size>300)artC.delete(artC.keys().next().value);artC.set(k,v);return v}
 const artIO=new IntersectionObserver(es=>es.forEach(async e=>{if(!e.isIntersecting)return;artIO.unobserve(e.target);paintArt(e.target,e.target.dataset.k)}),{rootMargin:"300px"});
 async function paintArt(el,k,ic=I.note){el.dataset.k=k||"";const v=await art(k);if(el.dataset.k!==(k||""))return;el.style.backgroundImage=v?`url("${v}")`:"";if(v)el.innerHTML="";else if(!el.firstElementChild)el.innerHTML=ic}

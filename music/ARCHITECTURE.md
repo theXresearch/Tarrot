@@ -33,3 +33,4 @@
 12. Set Aside is the flag `track.aside`. Every list uses `lib()`, which leaves those songs out. Use `T` only for storage work.
 13. The Studio graph is an extra listener, never the player: `au` keeps the clock and the lock screen, and is muted only while the graph is proven to run. On lock it is unmuted at once.
 14. Loudness follows ITU-R BS.1770-4 and EBU R128 (mono counted as two speakers). Checked against ffmpeg ebur128 dualmono: within 0.1 LU on 72 of 73 files.
+15. Every delete or change goes through `gate("del"|"chg", ...)` in base.js, which follows the two switches in Settings. Permanent deletion calls `sure()` and always asks.
