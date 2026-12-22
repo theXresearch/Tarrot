@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#000000">
 <link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" href="icon-192.png">
 <style>
-:root{--bg:#000;--s1:#141416;--s2:#222226;--line:#2c2c31;--tx:#fff;--mu:#b0b0b8;--on:#ffd23f;--bad:#ff7a70;--st:env(safe-area-inset-top);--sb:env(safe-area-inset-bottom)}
+:root{color-scheme:dark;--bg:#000;--s1:#141416;--s2:#222226;--line:#2c2c31;--tx:#fff;--mu:#b0b0b8;--on:#ffd23f;--bad:#ff7a70;--st:env(safe-area-inset-top);--sb:env(safe-area-inset-bottom)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--tx);font:17px/1.4 -apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;overscroll-behavior:none}
 body{display:flex;flex-direction:column;height:100dvh;overflow:hidden;-webkit-user-select:none;user-select:none}
@@ -53,10 +53,16 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;heigh
 #sh input[type=text]{width:100%;height:46px;border-radius:12px;border:1px solid var(--line);background:#000;padding:0 12px;margin:4px 0 12px}#sh .btn{width:100%;margin-top:8px}#sh ol{padding-left:22px;margin:8px 0}#sh ol li{margin:8px 0}
 #toast{position:fixed;left:16px;right:16px;bottom:calc(var(--sb) + 150px);z-index:20;background:#fff;color:#000;border-radius:12px;padding:12px 16px;font-weight:600;text-align:center}
 #imp{flex:none;padding:10px 16px;background:var(--s1);font-size:15px}#imp progress{width:100%;height:6px;accent-color:var(--on);display:block;margin-top:6px}
+.card{margin:8px 16px;padding:14px 16px;background:var(--s1);border-radius:14px}.card p,.note{color:var(--mu);font-size:15px;margin:6px 0;overflow-wrap:anywhere}.note{margin:6px 16px}.card .btn{width:100%;margin-top:8px}.card progress{width:100%;height:6px;accent-color:var(--on)}
+.strip{display:flex;gap:12px;overflow-x:auto;padding:8px 16px 4px;scrollbar-width:none}.strip::-webkit-scrollbar{display:none}.strip button{width:116px;flex:none;text-align:left}.strip .art{width:116px;height:116px;border-radius:12px;margin-bottom:6px}.strip .art svg{width:36px;height:36px}.strip b,.strip small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.strip b{font-size:15px;font-weight:600}.strip small{color:var(--mu);font-size:13px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;padding:8px 16px}.chips button{height:44px;padding:0 16px;border-radius:22px;background:var(--s2);color:var(--mu)}.chips b{color:var(--tx)}
+#toast .un{display:block;width:100%;min-height:40px;margin-top:4px;text-decoration:underline;font-weight:800}
+#sh select{-webkit-appearance:none;appearance:none;display:block;width:100%;height:46px;border-radius:12px;border:1px solid var(--line);background:#000;color:var(--tx);font:inherit;padding:0 10px;margin:4px 0 12px}#sh .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}#sh .ck{display:flex;align-items:center;gap:10px;min-height:44px}#sh .ck input{width:22px;height:22px;accent-color:var(--on)}
+#lyr .btn{width:100%;margin:16px 0 8px;font-size:17px;color:var(--tx)}#lyr small{color:var(--mu);font-size:14px;display:block}
 </style></head><body>
 <header><div class="top"><button class="ib" id="back" aria-label="뒤로" hidden><svg viewBox="0 0 24 24"><path d="M15.4 4.6 8 12l7.4 7.4 1.4-1.4-6-6 6-6z"/></svg></button><h1 id="h">곡</h1>
 <button class="ib" id="add" aria-label="음악 가져오기"><svg viewBox="0 0 24 24"><path d="M11 4h2v7h7v2h-7v7h-2v-7H4v-2h7z"/></svg></button><button class="ib" id="set" aria-label="설정"><svg viewBox="0 0 24 24"><path d="M4 6h9v2H4zm13 0h3v2h-3zM14 4h2v6h-2zM4 16h3v2H4zm7 0h9v2h-9zM8 14h2v6H8z"/></svg></button></div>
-<input id="q" type="search" placeholder="제목, 가수, 앨범, 초성 검색" aria-label="검색" autocomplete="off" autocorrect="off"></header>
+<input id="q" type="search" placeholder="제목, 가수, 초성, 분위기 검색" aria-label="검색" autocomplete="off" autocorrect="off"></header>
 <div id="imp" hidden><span></span><progress max="1" value="0"></progress></div>
 <main id="m"></main>
 <div id="mini" hidden><button class="open" aria-label="재생 화면 열기"><div class="art"></div><div class="t"><b></b><small></small></div></button><button class="ib" data-a="toggle" aria-label="재생 또는 일시정지"></button><button class="ib" data-a="next" aria-label="다음 곡"></button><div id="mp"></div></div>
@@ -69,5 +75,5 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;heigh
 <div class="ft"><button data-a="lyrics">가사</button><button data-a="speed">1x</button><button data-a="sleep">타이머</button><button data-a="queue">재생 순서</button></div></section>
 <div id="sh" hidden><div role="dialog" aria-modal="true"></div></div><div id="toast" role="status" hidden></div>
 <input type="file" id="fdir" webkitdirectory multiple hidden><input type="file" id="ffile" multiple accept=".mp3,.m4a,.aac,.flac,.wav,.aif,.aiff,.caf,.ogg,.opus,.lrc,audio/*" hidden>
-<audio id="au" playsinline preload="auto"></audio>
-<script src="tags.js"></script><script src="app.js"></script></body></html>
+<input type="file" id="fbak" accept=".json,application/json" hidden><audio id="au" playsinline preload="auto"></audio>
+<script src="tags.js"></script><script src="ai.js"></script><script src="app.js"></script></body></html>
