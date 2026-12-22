@@ -21,7 +21,7 @@ const Drive={stack:[{id:"root",n:"My Drive"}],items:null,sel:new Map(),err:"",bu
     if(SUBS.test(x.name)){await addSubs([f]);await tx(["files"],s=>Files.wipe(s,x.id))}else{const e=await addOne(f,{name:x.name,path:x.path,id:x.id});if(e){log("Drive file not added: "+x.name+" "+e);toast(x.name+": "+e);await tx(["files"],s=>Files.wipe(s,x.id))}else ok++}
     Drive.q=Drive.q.filter(y=>y!==x);Drive.save();if(!sel)render()}
    catch(e){log("Drive download: "+x.name+" "+e.message);if(e.auth){Drive.note=L("Sign in again to continue");break}if(e.name==="QuotaExceededError"){Drive.note=L("Storage is full");break}x.t=(x.t||0)+1;if(e.status===403||e.status===404||x.t>5){Drive.q=Drive.q.filter(y=>y!==x);Drive.save();await tx(["files"],s=>Files.wipe(s,x.id)).catch(()=>{});toast(x.name+": "+e.message)}else await nap(Math.min(30,2**x.t)*1000)}}
-  Drive.run=false;$("#imp").hidden=true;try{lock&&lock.release()}catch(e){}if(ok)toast(L("{n} items downloaded",{n:ok}));render();thumbs()},
+  Drive.run=false;$("#imp").hidden=true;try{lock&&lock.release()}catch(e){}if(ok)toast(L("{n} items downloaded",{n:ok}));render();thumbs();Ly.start()},
  show(x,N){const b=$("#imp");if(importing)return;b.hidden=false;$("span",b).textContent=L("Downloading {t}  {a} of {b}, {n} left",{t:x.name,a:mb(x.n*PIECE),b:mb(x.size),n:Drive.q.length});$("progress",b).value=x.n/N},
  async cancel(){Drive.run=false;const q=Drive.q;Drive.q=[];Drive.save();for(const x of q)await tx(["files"],s=>Files.wipe(s,x.id)).catch(()=>{});$("#imp").hidden=true;render()}};
 function openDrive(){open_({kind:"drive",n:"Google Drive"});if(Drive.client&&Drive.token&&!Drive.items)Drive.load()}

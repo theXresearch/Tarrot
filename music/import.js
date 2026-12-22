@@ -21,7 +21,7 @@ let seq=0;async function addOne(f,{name,path,id}){const why=await notAudio(f);if
    await tx(["tracks","files","art"],s=>{if(!id)s("files").put(f,t.id);s("tracks").put(t,t.id);if(a)s("art").put(a,k)});
    for(const o of[...T.values()])if(o.bad&&o.file===name){T.delete(o.id);await purge(o,true)} // a good copy replaces a broken one
   T.set(t.id,t);return""}
-async function addSubs(files){const by=new Map();let n=0;for(const t of T.values()){const k=t.file.replace(PLAYS,"").toLowerCase();(by.get(k)||by.set(k,[]).get(k)).push(t)}for(const f of files){const b=f.name.normalize("NFC").replace(SUBS,"").toLowerCase(),m=by.get(b)||by.get(b.replace(/\.[a-z]{2,3}(-[a-z]+)?$/,""));if(m)try{let s=decodeText(await f.arrayBuffer());if(!/\.lrc$/i.test(f.name))s=subToLrc(s);for(const t of m)if(s&&t.lyrics!==s){t.lyrics=s;await save(t);n++}}catch(e){}}return n}
+async function addSubs(files){const by=new Map();let n=0;for(const t of T.values()){const k=t.file.replace(PLAYS,"").toLowerCase();(by.get(k)||by.set(k,[]).get(k)).push(t)}for(const f of files){const b=f.name.normalize("NFC").replace(SUBS,"").toLowerCase(),m=by.get(b)||by.get(b.replace(/\.[a-z]{2,3}(-[a-z]+)?$/,""));if(m)try{let s=decodeText(await f.arrayBuffer());if(!/\.lrc$/i.test(f.name))s=subToLrc(s);for(const t of m)if(s&&t.lyrics!==s){t.lyrics=s;t.ly={src:"file"};if(curId===t.id)lyrics();await save(t);n++}}catch(e){}}return n}
 // Same size is only a hint. The bytes decide whether a renamed file is already in the app
 async function twin(f){for(const t of T.values())if(t.size===f.size&&!t.src&&!t.bad)try{if(await Check.call("same",{a:f,b:await Files.raw(t.id)}))return true}catch(e){}return false}
 async function importFiles(fl){if(importing)return toast(L("Already importing"));const files=[...fl],au=files.filter(f=>PLAYS.test(f.name)&&!f.name.startsWith("._")),lrc=files.filter(f=>SUBS.test(f.name));
@@ -35,7 +35,7 @@ async function importFiles(fl){if(importing)return toast(L("Already importing"))
   catch(e){if(e&&e.name==="QuotaExceededError"){full=true;break}no.push([name,L("Couldn't read this file")]);log("Import failed: "+f.name+" "+(e&&e.message||e))}
   if(ok%25===24)render()}
  const ly=lrc.length?await addSubs(lrc):0;
- box.hidden=true;importing=false;Check.free();kv.set("synced",Date.now());render();thumbs();
+ box.hidden=true;importing=false;Check.free();kv.set("synced",Date.now());render();thumbs();Ly.start();
  const line=[full&&L("Storage is full. Stopped after {n} songs.",{n:ok}),!full&&L("{n} songs added",{n:ok}),dup&&L("{n} already in the app",{n:dup}),ly&&L("{n} lyrics added",{n:ly})].filter(Boolean).join(", ");
  if(!no.length&&!skip.length)return toast(line);
  const d=sheet(`<h3>${L("Import Finished")}</h3><p>${esc(line)}</p>`+(skip.length?`<p>${L("{n} songs skipped because you deleted them before",{n:skip.length})}</p><button class="btn" data-x="s">${L("Import Them Again")}</button>`:"")+(no.length?`<h3 style="margin-top:16px">${L("Not music: {n} files",{n:no.length})}</h3>`+no.slice(0,30).map(x=>`<div class="li"><span>${esc(x[0])}<br><small>${esc(x[1])}</small></span></div>`).join(""):"")+`<button class="btn p" data-x="c">${L("OK")}</button>`);

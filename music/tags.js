@@ -70,6 +70,6 @@ g.readTags=async function(f){const o={};try{
  if(o.genre)o.genre=genre(o.genre);if(o.year)o.year=o.year.slice(0,4);if(o.no)o.no=parseInt(o.no)||0;return o};
 const CH="ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ";
 g.chosung=s=>Array.from(s,c=>{const n=c.charCodeAt(0)-0xac00;return n>=0&&n<11172?CH[n/588|0]:c}).join("");
-g.parseLrc=s=>{const r=[];for(const l of s.split(/\r?\n/)){const m=[...l.matchAll(/\[(\d+):(\d+(?:[.:]\d+)?)\]/g)];if(!m.length)continue;const t=l.replace(/\[[^\]]*\]/g,"").trim();for(const x of m)r.push([+x[1]*60+parseFloat(x[2].replace(":",".")),t])}return r.sort((a,b)=>a[0]-b[0])};
+g.parseLrc=s=>{const r=[],of=/\[offset:\s*([+-]?\d+)\s*\]/i.exec(s),sh=of?-of[1]/1000:0;for(const l of s.split(/\r?\n/)){const m=[...l.matchAll(/\[(\d+):(\d+(?:[.:]\d+)?)\]/g)];if(!m.length)continue;const t=l.replace(/\[[^\]]*\]|<\d+:\d+(?:[.:]\d+)?>/g,"").trim();for(const x of m)r.push([+x[1]*60+parseFloat(x[2].replace(":","."))+sh,t])}return r.sort((a,b)=>a[0]-b[0])};
 g.decodeText=b=>{b=new Uint8Array(b);if(b[0]===255&&b[1]===254||b[0]===254&&b[1]===255)return text(1,b);return legacy(b).replace(/^\ufeff/,"")};
 })(self);

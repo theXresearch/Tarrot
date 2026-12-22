@@ -10,7 +10,7 @@ const Gest={on:kv.get("gest",true),at:0,
 addEventListener("click",e=>{if(Date.now()-Gest.at<350){e.stopPropagation();e.preventDefault()}},true);
 const noX=e=>e.target.closest("input,select,textarea,canvas,.strip,.shelf,.x,.eq,.dock,video");
 /* Sheets */
-{const b=$("#sh>div");Gest.bind(b,{ok:e=>e.target.closest("input[type=range],select,textarea,.eq")||b.scrollTop>0?null:{y:"down"},move:(a,d)=>{b.style.transition="none";b.style.transform=`translateY(${Math.max(0,d)}px)`},end:(a,d,f)=>{if(d>110||f&&d>0)Gest.slide(b,"translateY(100%)",shut);else Gest.slide(b,"translateY(0)")}})}
+{const b=$("#sh>div");Gest.bind(b,{ok:e=>e.target.closest("input[type=range],select,textarea,.eq,.lpv")||b.scrollTop>0?null:{y:"down"},move:(a,d)=>{b.style.transition="none";b.style.transform=`translateY(${Math.max(0,d)}px)`},end:(a,d,f)=>{if(d>110||f&&d>0)Gest.slide(b,"translateY(100%)",shut);else Gest.slide(b,"translateY(0)")}})}
 /* Player */
 {const n=$("#np"),st=$("#stage"),turned=()=>full()&&vd.videoWidth>vd.videoHeight&&innerWidth<innerHeight;
  Gest.bind(n,{ok:e=>{if(e.target.closest("input,.ft"))return null;if(full())return turned()?{x:1}:{y:"down"};const ly=e.target.closest("#lyr:not([hidden])");return{x:!!e.target.closest("#stage,.ti"),y:ly&&ly.scrollTop>0?null:"down"}},

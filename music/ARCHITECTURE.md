@@ -15,6 +15,7 @@
 | online.js | MusicBrainz and Cover Art Archive |
 | video.js | Music videos: the audio element keeps time, a muted video element follows it; captions, full screen, thumbnails |
 | drive.js, gdrive.html | Google Drive browse and download (user's own OAuth Client ID, read-only scope, 8 MB verified pieces, resume) |
+| lyrics.js | Lyrics: search and matching (LRCLIB), background run, timing, review, editing |
 | radio.js | Radio tab: own stations, recent, search by region and genre (Radio Browser) |
 | inspect.js | Looks inside MP4/MOV: protection, codec, damaged data. Explains why a video can't play |
 | check.js, check-worker.js | File check: content hashes, container walk, damage, silence, loudness, Chromaprint matching |
@@ -54,6 +55,14 @@
 27. Options live in `SET` (settings.js) only. A sheet shows actions, not options.
 28. iOS gives safe areas in unscaled points. Divide by `screen.width / innerWidth` (`fit()`), or Larger Text leaves a gap at the top.
 29. Set `scrollTop` only after an element is visible. On a hidden element it is ignored.
+30. `track.lyrics` holds the words, `track.ly` where they came from (fields are described at the top of lyrics.js). `ly.by` means the user decided: never change it automatically.
+31. Lyrics are saved automatically only if title and artist both match. Timing is used only if the length agrees within 3 s; otherwise the words are shown untimed (`loose`) until the user matches a line. The same words can't prove both title and artist.
+32. There is no stored work list for lyrics. `Ly.left()` works out what is left from the songs, so an interrupted run always continues. A search that fails changes nothing.
+33. LRCLIB: one request at a time, 300 ms apart, `Retry-After` is respected, the `Lrclib-Client` header names the app.
+
+## Lyrics roadmap
+- 6.2: a speech model (Whisper base, about 77 MB) listens to one minute, confirms uncertain matches and finds the time shift for `loose` lyrics. In a PC test on 4 songs, 3 right lyrics matched 72 to 78%, wrong ones 9% or less.
+- 6.3: writing missing lyrics with a larger model, only if 6.2 is accurate enough for Korean songs on the iPhone. Results are marked as AI and never replace found lyrics.
 
 ## Open items
 - No gapless playback. Changing the source at the end of a song leaves a short gap.
