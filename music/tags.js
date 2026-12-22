@@ -65,7 +65,7 @@ g.readTags=async function(f){const o={};try{
  const off=await id3(f,o);const h=await read(f,off,12);
  if(str(h,0,4)==="fLaC")await flac(f,o,off);
  else if(str(h,4,4)==="ftyp")await mp4(f,o);
- else if(/\.mp3$/i.test(f.name)||off){await mp3dur(f,off,o);await id3v1(f,o)}
+ else if(off||/\.mp3$/i.test(f.name)&&!(h[0]===0x1a&&h[1]===0x45)&&str(h,0,4)!=="OggS"&&str(h,0,4)!=="RIFF"){await mp3dur(f,off,o);await id3v1(f,o)}
  }catch(e){o.err=String(e)}
  if(o.genre)o.genre=genre(o.genre);if(o.year)o.year=o.year.slice(0,4);if(o.no)o.no=parseInt(o.no)||0;return o};
 const CH="ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ";
