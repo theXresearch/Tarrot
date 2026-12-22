@@ -7,7 +7,7 @@ const NAV=[["home","Home",I.home],["songs","Music",I.note],["videos","Videos",I.
 $("#nav").innerHTML=NAV.map(t=>`<button data-t="${t[0]}">${t[2]}<span>${L(t[1])}</span></button>`).join("");$("#seg").innerHTML=MUSIC.map(k=>`<button data-t="${k}">${L(TABS.find(t=>t[0]===k)[1])}</button>`).join("");$("#seg").onclick=e=>$("#nav").onclick(e);
 $("#nav").onclick=e=>{const b=e.target.closest("button");if(!b)return;endSel();tab=b.dataset.t;sub=null;$("#q").value="";render();$("#m").scrollTop=0};
 const albumArtist=t=>t.albumArtist||t.artist;
-function groups(kind){const m=new Map();for(const t of lib()){let k,n,s;if(kind==="albums"){if(!t.album)continue;k=t.album+"\0"+(t.albumArtist||t.path||t.artist);n=t.album;s=albumArtist(t)||L("Unknown Artist")}else if(kind==="artists"){k=n=t.artist||L("Unknown Artist")}else if(kind==="years"){if(!+t.year)continue;k=n=L("{n}s",{n:Math.floor(t.year/10)*10})}else{k=n=genreOf(t);if(!k)continue}
+function groups(kind){const m=new Map();for(const t of lib()){let k,n,s;if(kind==="albums"){if(!t.album)continue;k=t.album+"\u001f"+(t.albumArtist||t.path||t.artist);n=t.album;s=albumArtist(t)||L("Unknown Artist")}else if(kind==="artists"){k=n=t.artist||L("Unknown Artist")}else if(kind==="years"){if(!+t.year)continue;k=n=L("{n}s",{n:Math.floor(t.year/10)*10})}else{k=n=genreOf(t);if(!k)continue}
  let g=m.get(k);if(!g)m.set(k,g={k,n,s,ts:[],art:""});g.ts.push(t);if(!g.art)g.art=t.art}
  return[...m.values()].sort((a,b)=>cmp(a.n,b.n))}
 const byNo=(a,b)=>(a.no||999)-(b.no||999)||cmp(a.file,b.file);
