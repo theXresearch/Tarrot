@@ -19,7 +19,7 @@ let gen=0;async function prepare(){if(!curId)return;const g=++gen,keep=[curId];f
  for(const id of[...urls.keys()])if(!keep.includes(id))drop(id);
  for(const id of keep){if(g!==gen)return;try{await url(id);const t=T.get(id);if(id!==curId&&t&&!t.chk&&!Files.isOld(id)){const ok=await Media.verify(t);if(g!==gen)return;if(ok===false)return prepare();if(ok&&t.mt!==types.get(id)&&id!==curId){drop(id);await url(id)}}}catch(e){log("Preload failed "+(trk(id)?.title||"")+" "+e.name)}}}
 const why=()=>au.error?` (${au.error.code} ${au.error.message||""})`:"";
-function start(id,u,play,at,again){const auto=play==="auto",my=tok;holding=false;lazy=false;curId=id;counted=false;last=0;own=null;from=at||0;want=!!play;au.pause();au.src=u;au.loop=true;au.defaultPlaybackRate=au.playbackRate=P.rate;
+function start(id,u,play,at,again){const auto=play==="auto",my=tok;holding=false;lazy=false;curId=id;counted=false;last=0;own=null;from=at||0;P.ab=null;want=!!play;au.pause();au.src=u;au.loop=true;au.defaultPlaybackRate=au.playbackRate=P.rate;au.preservesPitch=P.pitch!==false;
  if(at)au.addEventListener("loadedmetadata",()=>{if(curId!==id||holding)return;own=at;au.currentTime=at},{once:true});
  if(play){const p=au.play();if(p)p.then(()=>{fails=0;broken=false;if(auto)log("Auto-advanced: "+trk(id)?.title)}).catch(async e=>{if(e.name==="AbortError"||my!==tok)return;log("Play failed: "+trk(id)?.title+" "+e.name+why());
   if(e.name!=="NotSupportedError"){broken=document.hidden;want=broken;paint();return}

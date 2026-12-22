@@ -16,21 +16,23 @@ let seq=0;async function addOne(f,{name,path,id}){const why=await notAudio(f);if
    for(const o of[...T.values()])if(o.bad&&o.file===name){T.delete(o.id);await purge(o,true)} // a good copy replaces a broken one
   T.set(t.id,t);return""}
 async function addSubs(files){const by=new Map();let n=0;for(const t of T.values()){const k=t.file.replace(PLAYS,"").toLowerCase();(by.get(k)||by.set(k,[]).get(k)).push(t)}for(const f of files){const b=f.name.normalize("NFC").replace(SUBS,"").toLowerCase(),m=by.get(b)||by.get(b.replace(/\.[a-z]{2,3}(-[a-z]+)?$/,""));if(m)try{let s=decodeText(await f.arrayBuffer());if(!/\.lrc$/i.test(f.name))s=subToLrc(s);for(const t of m)if(s&&t.lyrics!==s){t.lyrics=s;await save(t);n++}}catch(e){}}return n}
+// Same size is only a hint. The bytes decide whether a renamed file is already in the app
+async function twin(f){for(const t of T.values())if(t.size===f.size&&!t.src&&!t.bad)try{if(await Check.call("same",{a:f,b:await Files.raw(t.id)}))return true}catch(e){}return false}
 async function importFiles(fl){if(importing)return toast(L("Already importing"));const files=[...fl],au=files.filter(f=>PLAYS.test(f.name)&&!f.name.startsWith("._")),lrc=files.filter(f=>SUBS.test(f.name));
  if(!au.length&&!lrc.length&&!files.some(f=>NOVID.test(f.name)))return toast(L("No music files found"));
  importing=true;const box=$("#imp"),lab=$("span",box),pr=$("progress",box);box.hidden=false;
  try{navigator.storage&&navigator.storage.persist&&await navigator.storage.persist()}catch(e){}
  const have=new Set([...T.values()].filter(t=>!t.bad).map(key)),del=new Set([...[...Tr.values()].map(key),...gone.set]),no=files.filter(f=>NOVID.test(f.name)).map(f=>[f.name,L("iPhone can't play this format")]),skip=[];let ok=0,dup=0,full=false;
  for(let i=0;i<au.length;i++){const f=au[i],name=f.name.normalize("NFC"),k0=name+"|"+f.size;lab.textContent=L("Importing {a} of {b}  {t}",{a:i+1,b:au.length,t:f.name});pr.value=i/au.length;
-  if(have.has(k0)){dup++;continue}if(del.has(k0)){skip.push(f);continue}
+  if(have.has(k0)){dup++;continue}if(del.has(k0)){skip.push(f);continue}if(await twin(f)){dup++;continue}
   try{   const e=await addOne(f,{name,path:(f.webkitRelativePath||"").normalize("NFC").split("/").slice(0,-1).join("/")});if(e){no.push([name,e]);continue}have.add(k0);ok++}
   catch(e){if(e&&e.name==="QuotaExceededError"){full=true;break}no.push([name,L("Couldn't read this file")]);log("Import failed: "+f.name+" "+(e&&e.message||e))}
   if(ok%25===24)render()}
  const ly=lrc.length?await addSubs(lrc):0;
- box.hidden=true;importing=false;kv.set("synced",Date.now());render();thumbs();
+ box.hidden=true;importing=false;Check.free();kv.set("synced",Date.now());render();thumbs();
  const line=[full&&L("Storage is full. Stopped after {n} songs.",{n:ok}),!full&&L("{n} songs added",{n:ok}),dup&&L("{n} already in the app",{n:dup}),ly&&L("{n} lyrics added",{n:ly})].filter(Boolean).join(", ");
  if(!no.length&&!skip.length)return toast(line);
  const d=sheet(`<h3>${L("Import Finished")}</h3><p>${esc(line)}</p>`+(skip.length?`<p>${L("{n} songs skipped because you deleted them before",{n:skip.length})}</p><button class="btn" data-x="s">${L("Import Them Again")}</button>`:"")+(no.length?`<h3 style="margin-top:16px">${L("Not music: {n} files",{n:no.length})}</h3>`+no.slice(0,30).map(x=>`<div class="li"><span>${esc(x[0])}<br><small>${esc(x[1])}</small></span></div>`).join(""):"")+`<button class="btn p" data-x="c">${L("OK")}</button>`);
  $$("[data-x]",d).forEach(b=>b.onclick=async()=>{shut();if(b.dataset.x==="s"){for(const f of skip)gone.set.delete(f.name.normalize("NFC")+"|"+f.size);gone.save();for(const t of[...Tr.values()])if(skip.some(f=>key(t)===f.name.normalize("NFC")+"|"+f.size))await untrash(t);render();importFiles(skip)}})}
-for(const id of["fdir","ffile"])$("#"+id).onchange=e=>{const f=[...e.target.files];e.target.value="";if(f.length)importFiles(f)};
-function addSheet(){const d=sheet(`<h3>${L("Import Music")}</h3><button class="btn p">${L("Sync Music Folder")}</button><button class="btn">${L("Choose Files")}</button><button class="btn">Google Drive</button><p>${L("Keep adding songs to one folder and choose it here. Only new songs are imported.")}</p><p>${L("Google Drive, OneDrive and Dropbox appear under Browse when their apps are installed.")}</p><p>${L("Your music stays on this iPhone and is never uploaded.")}</p>`);const b=$$(".btn",d);b[0].onclick=()=>{$("#fdir").click();shut()};b[1].onclick=()=>{$("#ffile").click();shut()};b[2].onclick=()=>{shut();openDrive()}}
+for(const id of["fdir","ffile"])$("#"+id).onchange=e=>{const f=[...e.target.files];e.target.value="";if(!f.length)return;if(importing)return toast(L("Already importing"));id==="fdir"?choose(f):importFiles(f)};
+function addSheet(){const d=sheet(`<h3>${L("Import Music")}</h3><button class="btn p">${L("Choose Folder")}</button><button class="btn">${L("Choose Files")}</button><button class="btn">Google Drive</button><p>${L("Choose your Music folder or any folder inside it. Then pick whole folders or single songs. New songs are already selected.")}</p><p>${L("iPhone lets web apps open a folder only when you choose it, so choose it again each time you add music.")}</p><p>${L("Google Drive, OneDrive and Dropbox appear under Browse when their apps are installed.")}</p><p>${L("Your music stays on this iPhone and is never uploaded.")}</p>`);const b=$$(".btn",d);b[0].onclick=()=>{$("#fdir").click();shut()};b[1].onclick=()=>{$("#ffile").click();shut()};b[2].onclick=()=>{shut();openDrive()}}

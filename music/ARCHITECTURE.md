@@ -13,6 +13,9 @@
 | video.js | Music videos: the audio element keeps time, a muted video element follows it; captions, full screen, thumbnails |
 | drive.js, gdrive.html | Google Drive browse and download (user's own OAuth Client ID, read-only scope, 8 MB verified pieces, resume) |
 | radio.js | Internet radio from Radio Browser |
+| check.js, check-worker.js | File check: content hashes, container walk, damage, silence, loudness, Chromaprint matching |
+| files.js | Import chooser, check results, Set Aside, Quick Launch |
+| studio.js | Sound Studio (Web Audio), meters, waveform, A-B repeat, audio details, picture settings |
 | lang.js | English source text, Korean dictionary |
 
 ## Rules
@@ -26,3 +29,7 @@
 8. Run `tests/run.py` and `tests/lang.py` before release. Linux WebKit sometimes refuses m4a and webm at random.
 9. The picture never makes sound and never drives playback. A video element must be in the page before it can be drawn, and loading may only start on play().
 10. The Drive token lives in sessionStorage only and never leaves the page except to googleapis.com.
+11. Verdicts about files come from their content only. Exact copies need equal audio hashes, same recordings need under 15% differing fingerprint bits; 15 to 25% is shown as "may be another version". The check never changes anything by itself.
+12. Set Aside is the flag `track.aside`. Every list uses `lib()`, which leaves those songs out. Use `T` only for storage work.
+13. The Studio graph is an extra listener, never the player: `au` keeps the clock and the lock screen, and is muted only while the graph is proven to run. On lock it is unmuted at once.
+14. Loudness follows ITU-R BS.1770-4 and EBU R128 (mono counted as two speakers). Checked against ffmpeg ebur128 dualmono: within 0.1 LU on 72 of 73 files.

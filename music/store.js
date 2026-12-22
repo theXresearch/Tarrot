@@ -5,7 +5,7 @@
 const nap=ms=>new Promise(r=>setTimeout(r,ms));
 const kv={get(k,d){try{const v=localStorage.getItem("xm."+k);return v===null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem("xm."+k,JSON.stringify(v))}catch(e){}}};
 const logs=kv.get("log",[]);function log(s){logs.push(new Date().toLocaleString("en-US",{month:"numeric",day:"numeric",hour:"numeric",minute:"2-digit",second:"2-digit"})+(document.hidden?" [locked/background] ":" ")+s);if(logs.length>150)logs.splice(0,logs.length-150);kv.set("log",logs)}
-let T=new Map(),lists=[];const fid=id=>{const t=T.get(id)||Tr.get(id);return t&&t.src||id}; // a copied song shares the audio of its source
+let T=new Map(),lists=[];const lib=()=>[...T.values()].filter(t=>!t.aside);const fid=id=>{const t=T.get(id)||Tr.get(id);return t&&t.src||id}; // a copied song shares the audio of its source
 const lost=m=>Object.assign(new Error(m),{lost:true});
 const DB={d:null,opening:null,listeners:[],
  open1:()=>new Promise((ok,no)=>{const r=indexedDB.open("xmusic",1),tm=setTimeout(()=>no(lost("storage not responding")),8000);r.onupgradeneeded=()=>{for(const n of["tracks","files","art","lists"])r.result.createObjectStore(n)};r.onsuccess=()=>{clearTimeout(tm);const d=r.result;d.onclose=()=>DB.drop(d);ok(d)};r.onerror=()=>{clearTimeout(tm);no(r.error)}}),
