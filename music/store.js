@@ -5,7 +5,7 @@
 const nap=ms=>new Promise(r=>setTimeout(r,ms));
 const kv={get(k,d){try{const v=localStorage.getItem("xm."+k);return v===null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem("xm."+k,JSON.stringify(v))}catch(e){}}};
 const logs=kv.get("log",[]);function log(s){logs.push(new Date().toLocaleString("en-US",{month:"numeric",day:"numeric",hour:"numeric",minute:"2-digit",second:"2-digit"})+(document.hidden?" [locked/background] ":" ")+s);if(logs.length>150)logs.splice(0,logs.length-150);kv.set("log",logs)}
-let T=new Map(),lists=[];const lib=()=>[...T.values()].filter(t=>!t.aside);const fid=id=>{const t=T.get(id)||Tr.get(id);return t&&t.src||id}; // a copied song shares the audio of its source
+let T=new Map(),lists=[];const fid=id=>{const t=T.get(id)||Tr.get(id);return t&&t.src||id}; // a copied song shares the audio of its source
 const lost=m=>Object.assign(new Error(m),{lost:true});
 const DB={d:null,opening:null,listeners:[],
  open1:()=>new Promise((ok,no)=>{const r=indexedDB.open("xmusic",1),tm=setTimeout(()=>no(lost("storage not responding")),8000);r.onupgradeneeded=()=>{for(const n of["tracks","files","art","lists"])r.result.createObjectStore(n)};r.onsuccess=()=>{clearTimeout(tm);const d=r.result;d.onclose=()=>DB.drop(d);ok(d)};r.onerror=()=>{clearTimeout(tm);no(r.error)}}),
@@ -16,14 +16,15 @@ const DB={d:null,opening:null,listeners:[],
 const read=(s,f)=>DB.run(d=>new Promise((ok,no)=>{const t=d.transaction(s),r=f(t.objectStore(s));r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error);t.onabort=()=>no(t.error||lost("read aborted"))}));
 const get=(s,k)=>read(s,o=>o.get(k)),all=s=>read(s,o=>o.getAll());
 const tx=(ss,fn)=>DB.run(d=>new Promise((ok,no)=>{const t=d.transaction(ss,"readwrite");t.oncomplete=()=>ok();t.onerror=t.onabort=()=>no(t.error||lost("write aborted"));fn(n=>t.objectStore(n))}));
-const save=t=>t.live?Promise.resolve():tx(["tracks"],s=>s("tracks").put(t,t.id)).catch(e=>log("Saving song info failed: "+t.title+" "+e.name));
+const save=t=>{if(t.live)return Promise.resolve();const ps=hasLn?[...new Set([t,...peers(t)])]:[t];if(ps.length>1)share(t,ps);return tx(["tracks"],s=>ps.forEach(p=>s("tracks").put(p,p.id))).catch(e=>log("Saving song info failed: "+t.title+" "+e.name))};
 /* 음악 파일. 1.1~1.5는 {v:2,n} 머리말과 2MB 조각(id#0000)으로 저장했다. 그 형식은 읽기만 지원하고 파일형으로 되돌린다. */
 const Files={old:new Set(),range:id=>IDBKeyRange.bound(id+"#",id+"#~"),part:(id,i)=>id+"#"+String(i).padStart(4,"0"),PART:2<<20,
  isOld:id=>Files.old.has(fid(id)),onLost:f=>DB.listeners.push(f),
  wipe(s,id){s("files").delete(IDBKeyRange.bound(id+"@",id+"@~"));s("files").delete(id)},
  // {v:3,n}: a downloaded file kept as file-backed pieces id@00000. Joining them only makes references, no memory is used
  async join(id){return new Blob(await read("files",o=>o.getAll(IDBKeyRange.bound(id+"@",id+"@~"))))},
- remove(s,id){const f=fid(id);if([...T.values(),...Tr.values()].some(t=>t.id!==id&&fid(t.id)===f))return;id=f;s("files").delete(IDBKeyRange.bound(id+"@",id+"@~"));s("files").delete(Files.range(id));s("files").delete(id)},
+ // The sound goes when no entry uses it anymore
+ remove(s,t){const id=aud(t);if([...T.values(),...Tr.values()].some(o=>o!==t&&aud(o)===id))return;s("files").delete(IDBKeyRange.bound(id+"@",id+"@~"));s("files").delete(Files.range(id));s("files").delete(id)},
  // t.fix = [[position, text]]: small corrections made while reading. WebKit stores the untouched original when a cut or joined copy of a
  // picked file is saved, so a corrected file must never be written back
  async raw(id,from=0,to=Infinity){const t=T.get(id)||Tr.get(id),b=await Files.stored(id,t&&t.fix?0:from,t&&t.fix?Infinity:to);if(!t||!t.fix)return b;let x=b;for(const[at,s]of t.fix)x=new Blob([x.slice(0,at),s,x.slice(at+s.length)],{type:b.type});return from||to<x.size?x.slice(from,Math.min(to,x.size)):x},

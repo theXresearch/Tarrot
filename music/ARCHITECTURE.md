@@ -2,6 +2,7 @@
 
 | File | Role |
 | --- | --- |
+| places.js | One song in several folders: entries, shared state, per-folder deletion memory |
 | store.js, store-worker.js | Database and audio files, reconnect, legacy conversion |
 | media.js, tags.js | Format detection, tags, section extraction |
 | player.js | Playback, lock screen, one stall handler (`trouble`) |
@@ -70,6 +71,11 @@
 41. Short window on iOS (WebKit 301108): with the translucent status bar the window lacks the height of the status bar. `html{height:100vh}` in standalone mode makes some versions grow to full height; new installs use the black status bar, which avoids the problem. `body` stays at `100dvh`, so nothing can be cut off.
 42. Rows never show dates. The line under a title is `by(t)`: artist, else folder, else file type.
 43. PC test engine: the change to the next song was right in 118 of 118 runs, but Playwright WebKit on Linux hangs or crashes about once every 10 songs. A single random playback failure is that; a repeated one at the same step is not.
+44. One song, several folders (since 7.1). The sound is stored once; every folder entry is a track of its own. `src` is the id whose sound is used, `ln:1` marks another place of the same song; `src` without `ln` is a copy the user made and is its own song. `save(t)` writes shared fields to all places; only `OWN` fields belong to one place.
+45. Whether a file is already there is decided per folder, never for the whole app. Same name and size is not enough: a place is added only after the bytes are compared (Drive: 64 KB from the middle).
+46. `lib()` is every song once (playback, mixes, AI, lyrics, checks); `places()` is every entry (Files). Pick the right one in new code, or songs play twice or folders look incomplete.
+47. `Files.remove(s,t)` removes the sound only when no entry in the library or Recently Deleted uses it. Deletions are remembered per folder (`Gone`, "path/key"); entries without "/" come from versions before 7.1 and count for every folder.
+48. Behavior the user may want differently goes into Settings and into the backup: `same`, `once`, `delin`.
 
 ## Open items
 - No gapless playback. Changing the source at the end of a song leaves a short gap.
