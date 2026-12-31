@@ -5,10 +5,9 @@
 |---|---|
 | history.js | 버전과 업데이트 기록 (앱 안 설정 → 앱 정보에 그대로 나옴) |
 | core.js | 설정 기본값(DEF), 저장소, 공용 도구 |
-| sound.js | 음량(iPhone이 막아 Web Audio로 우회)·이퀄라이저·밤 모드·소리 싱크 |
 | sub.js | 자막 SRT·VTT·SMI·ASS |
 | convert.js | MKV·TS → MP4 바꿔 담기 (vendor/mediabunny, MPL-2.0) |
-| play.js | 재생, 소리·화면 맞추기, 손짓 |
+| play.js | 재생, 화면이 꺼질 때 소리 넘기기, 손짓, 확대 |
 | setting.js | 설정 화면과 보기 중 메뉴 (GROUPS 표), 암호 |
 | lib.js | 목록, 폴더, 넣기, 시작 |
 

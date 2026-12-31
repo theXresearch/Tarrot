@@ -10,10 +10,9 @@ const sheet=(h,clear)=>{const s=$("#sh"),d=s.firstElementChild;d.innerHTML=h;d.s
 const ask=(title,text,yes)=>new Promise(r=>{const d=sheet(`<h3>${esc(title)}</h3><p>${esc(text)}</p><button class="btn p">${esc(yes)}</button><button class="btn" data-n="1">취소</button>`);d.onclick=e=>{const b=e.target.closest(".btn");if(b){shut();r(!b.dataset.n)}}});
 
 /* 설정값: 기본값은 여기 한 곳에만 있다 */
-const EQF=[31,62,125,250,500,"1k","2k","4k","8k","16k"],EQP={"원래대로":[0,0,0,0,0,0,0,0,0,0],"대사 또렷":[-3,-3,-2,0,2,4,4,2,0,-1],"저음 강조":[6,5,4,2,0,0,0,0,0,0],"저음 줄임":[-6,-5,-3,-1,0,0,0,0,0,0],"밝게":[0,0,0,0,0,0,1,3,4,4],"부드럽게":[2,2,2,2,1,0,-1,-2,-3,-3],"작은 스피커":[-9,-5,2,3,1,0,1,2,2,0]};
-const DEF={bg:true,next:true,repeat:"off",shuffle:false,rate:1,rateKeep:true,skip:10,resume:"auto",fast:2,autoTurn:false,fit:"contain",con:100,bri:100,sat:100,hue:0,vol:100,eq:EQP["원래대로"],night:false,adelay:0,subOn:true,subSize:100,subPos:8,subCol:"white",subBg:"box",subBold:false,gL:"con",gR:"vol",gH:true,gDbl:true,gHold:true,gDown:true,view:"list",sort:"new",pin:""};
+const DEF={bg:true,next:true,repeat:"off",shuffle:false,rate:1,rateKeep:true,skip:10,resume:"auto",fast:2,autoTurn:false,fit:"contain",con:100,bri:100,sat:100,hue:0,subOn:true,subSize:100,subPos:8,subCol:"white",subBg:"box",subBold:false,gL:"con",gH:true,gZoom:true,gDbl:true,gHold:true,gDown:true,view:"list",sort:"new",pin:""};
 const S=Object.assign({},DEF,{bg:kv.get("bg",true),next:kv.get("next",true),rate:kv.get("rate",1),sort:kv.get("sort","new"),fit:kv.get("fill",false)?"cover":"contain"},kv.get("set",{}));
-let sT;const keepS=()=>{clearTimeout(sT);sT=null;kv.set("set",S)},put=(k,v)=>{const e=/^eq(\d)$/.exec(k);if(e){S.eq=[...S.eq];S.eq[e[1]]=v}else S[k]=v;if(!sT)sT=setTimeout(keepS,300);applyS(k)},val=k=>{const e=/^eq(\d)$/.exec(k);return e?S.eq[e[1]]:S[k]};
+let sT;const keepS=()=>{clearTimeout(sT);sT=null;kv.set("set",S)},put=(k,v)=>{S[k]=v;if(!sT)sT=setTimeout(keepS,300);applyS(k)};for(const k of["vol","eq","night","adelay","gR"])delete S[k];
 
 /* 저장소. iPhone은 저장소 연결을 아무 때나 끊을 수 있어, 끊기면 다시 이어 한 번 더 한다.
    v 영상 정보 · f 영상 파일 · t 목록 그림 · s 자막 · p 형식을 바꾸는 동안의 조각 */
