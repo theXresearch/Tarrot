@@ -1,0 +1,37 @@
+// X Player 시험. 쓰는 법: node run.js <chromium|webkit> <시험 영상 폴더> [그림 저장 폴더]
+const pw = require(process.env.PW || 'playwright'), http = require('http'), fs = require('fs'), path = require('path'), os = require('os');
+const [, , br = 'chromium', VID, SHOT] = process.argv, ROOT = path.join(__dirname, '..');
+const T = { '.html': 'text/html;charset=utf-8', '.js': 'text/javascript', '.json': 'application/json', '.png': 'image/png' };
+const srv = http.createServer((q, r) => { const f = path.join(ROOT, decodeURIComponent(q.url.split('?')[0]).replace(/\/$/, '/index.html')); fs.readFile(f, (e, b) => { r.writeHead(e ? 404 : 200, { 'content-type': T[path.extname(f)] || 'text/plain' }); r.end(b || ''); }); });
+let bad = 0; const ok = (n, c, x = '') => { if (!c) bad++; console.log((c ? '✓ ' : '✗ ') + n, x); };
+(async () => {
+  await new Promise(r => srv.listen(0, r)); const url = `http://localhost:${srv.address().port}/`, dir = fs.mkdtempSync(path.join(os.tmpdir(), 'xp-'));
+  const ctx = await pw[br].launchPersistentContext(dir, { ...pw.devices['iPhone 15 Pro'], ...(br === 'chromium' ? { args: ['--autoplay-policy=user-gesture-required'], channel: undefined } : {}), viewport: { width: 393, height: 800 } }), p = ctx.pages()[0] || await ctx.newPage(), errs = [];
+  p.on('pageerror', e => errs.push(e.message)); const shot = async n => SHOT && p.screenshot({ path: `${SHOT}/${br}-${n}.png` });
+  const F = n => path.join(VID, n), st = () => p.evaluate(() => ({ t: Play.m.currentTime, a: au.currentTime, v: vd.currentTime, paused: Play.m.paused, dual: Play.m === au, muted: vd.muted, w: vd.videoWidth, open: !$('#p').hidden, name: Play.v && Play.v.name, toast: $('#toast').hidden ? '' : $('#toast').textContent }));
+  const wait = async (f, ms = 15000) => { for (let i = 0; i < ms / 200; i++) { if (await p.evaluate(f)) return true; await p.waitForTimeout(200); } return false; };
+  await p.goto(url); await p.waitForTimeout(800); await shot('1empty');
+  await p.setInputFiles('#ff', ['가을 섬 라이딩.mp4', '세로 영상 (짧은 것).mp4', '조각 영상.mp4', '깨진 영상.mp4'].map(F));
+  await wait(() => V.size === 4 && !adding); ok('4개 넣음', await p.evaluate(() => V.size) === 4);
+  await wait(() => art.size === 3 && !thumbing, 60000); ok('목록 그림·길이', await p.evaluate(() => [...V.values()].map(v => v.dur).sort((a, b) => a - b).every((d, i) => Math.abs(d - [0, 5, 20, 60][i]) < 1.5)), await p.evaluate(() => art.size + '장 ' + [...V.values()].map(v => v.name + '=' + v.dur + (v.tries || '')).join(', '))); await shot('2list');
+  await p.setInputFiles('#ff', [F('조각 영상.mp4')]); await p.waitForTimeout(800); ok('같은 영상은 다시 안 넣음', await p.evaluate(() => V.size) === 4, (await st()).toast);
+  const tap = async n => p.locator('.it', { hasText: n }).locator('.go').tap();
+  await tap('가을 섬'); await wait(() => Play.m.currentTime > 1.5); let s = await st(); ok('재생됨 (소리 따로 맡음)', s.t > 1 && s.dual && s.muted && s.w === 1280, JSON.stringify(s)); await p.waitForTimeout(3000);
+  const ds = []; for (let i = 0; i < 12; i++) { await p.waitForTimeout(150); s = await st(); ds.push(Math.abs(s.a - s.v)); } ok('소리·화면 차이', Math.max(...ds.slice(4)) < .12, Math.max(...ds).toFixed(3) + '초');
+  const ctl = async () => { if (!await p.evaluate(() => C.classList.contains('on'))) { await p.touchscreen.tap(200, 180); await p.waitForTimeout(500); } };
+  await ctl(); await shot('3play'); let a = await st(); await p.locator('[data-c=f]').tap(); await p.waitForTimeout(500); let b = await st(); ok('+10초', b.t - a.t > 9.5 && b.t - a.t < 13, (b.t - a.t).toFixed(1));
+  await ctl(); await p.locator('[data-c=s]').tap(); await shot('4speed'); await p.locator('[data-r="1.5"]').tap(); ok('속도 1.5배', await p.evaluate(() => au.playbackRate) === 1.5);
+  await ctl(); await p.locator('[data-c=r]').tap(); await p.waitForTimeout(400); await ctl(); await shot('5turn'); ok('돌리기', await p.evaluate(() => P.classList.contains('turn'))); await p.locator('[data-c=r]').tap();
+  await p.setViewportSize({ width: 800, height: 393 }); await p.waitForTimeout(500); await ctl(); await shot('6land'); await p.setViewportSize({ width: 393, height: 800 });
+  await ctl(); await p.locator('[data-c=p]').tap(); await p.waitForTimeout(400); ok('멈춤', (await st()).paused); const at = (await st()).t; await p.locator('[data-c=x]').tap(); await p.waitForTimeout(400); await shot('7cont');
+  await wait(() => !!navigator.serviceWorker.controller, 5000); await ctx.setOffline(true); if (br === 'webkit') srv.closeAllConnections && srv.close(); await p.reload().catch(e => console.log('  ', e.message.slice(0, 80))); await p.waitForTimeout(1500);
+  ok('인터넷 없이 다시 열림', await p.evaluate(() => typeof V !== 'undefined' && V.size === 4).catch(() => false));
+  await p.locator('.cont').tap(); await wait(() => Play.m.currentTime > 1); s = await st(); ok('이어 보기', Math.abs(s.t - at) < 4, `${at.toFixed(1)} → ${s.t.toFixed(1)}`);
+  await p.evaluate(() => Play.seek(59.2)); await wait(() => Play.v && Play.v.name !== '가을 섬 라이딩', 8000); s = await st(); ok('끝나면 다음 영상', s.open && s.name === '세로 영상 (짧은 것)', s.name); await wait(() => Play.m.currentTime > .5); await ctl(); await shot('8vert');
+  await p.locator('[data-c=x]').tap(); await p.waitForTimeout(300); ok('다 본 것으로 표시', await p.evaluate(() => [...V.values()].find(v => v.name.startsWith('가을')).done));
+  await tap('깨진'); await wait(() => $('#p').hidden, 8000); s = await st(); ok('깨진 영상은 이유를 알림', !s.open && /재생하지 못/.test(s.toast), s.toast);
+  await p.locator('#bset').tap(); await p.waitForTimeout(300); await shot('9set'); await p.locator('[data-s=bg]').tap(); await p.locator('#sh').tap({ position: { x: 100, y: 30 } });
+  await tap('조각'); await wait(() => Play.m.currentTime > .8); s = await st(); ok('소리 계속 끄면 영상 하나로 재생', !s.dual && !s.muted && s.t > .5); await ctl(); await p.locator('[data-c=x]').tap();
+  await p.locator('.it', { hasText: '깨진' }).locator('[data-a=more]').tap(); await p.waitForTimeout(200); await shot('10menu'); await p.locator('[data-x=d]').tap(); await p.locator('#sh .btn.p').tap(); await p.waitForTimeout(500); ok('삭제', await p.evaluate(async () => V.size === 3 && (await DB.run(['f'], 'readonly', s => s('f').getAllKeys())).length === 3));
+  ok('오류 없음', !errs.length, errs.join(' | ')); await ctx.close(); srv.close(); fs.rmSync(dir, { recursive: true, force: true }); console.log(bad ? `실패 ${bad}개` : '전부 통과'); process.exit(bad ? 1 : 0);
+})().catch(e => { console.log('중단:', e.message.slice(0, 400)); process.exit(1); });
