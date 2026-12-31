@@ -8,7 +8,8 @@ const GROUPS={
  sub:["자막",()=>[sw("subOn","자막 보이기"),rng("subSize","글자 크기",60,220,5,"%"),rng("subPos","높이",2,80,1,"%"),pick("subCol","색",{white:"흰색",yellow:"노란색",green:"연두색"}),pick("subBg","배경",{box:"검은 상자",line:"테두리",none:"없음"}),sw("subBold","굵게")]],
  ges:["손짓",()=>[pick("gL","화면 왼쪽을 위아래로",{con:"대비",bri:"밝기",off:"안 씀"}),pick("gR","화면 오른쪽을 위아래로",{vol:"음량",off:"안 씀"}),sw("gH","좌우로 밀어 위치 이동"),sw("gDbl","두 번 톡 하면 건너뛰기"),sw("gHold","길게 누르면 빨리 보기"),pick("fast","길게 누를 때 속도",{1.5:"1.5x",2:"2x",3:"3x"}),sw("gDown","가운데를 아래로 밀어 닫기")]],
  lib:["보관함",()=>[pick("view","보기 방식",{list:"목록",grid:"바둑판"}),pick("sort","정렬",Object.fromEntries(Object.entries(SORT).map(([k,x])=>[k,x[0]]))),btn("pin",S.pin?"암호 끄기":"암호 잠금 켜기","앱을 열 때 숫자 4자리를 묻습니다"),btn("seen",`다 본 영상 삭제 (${[...V.values()].filter(v=>v.done).length}개)`),btn("space","저장 공간","계산 중")]],
- app:["앱 정보",()=>[btn("hist","버전 "+VER,HIST[0].d+" · 업데이트 기록 보기"),btn("upd","업데이트 확인"),btn("reset","모든 설정을 처음 값으로","영상은 지워지지 않습니다","d")]]};
+ app:["앱 정보",()=>[btn("bgt","화면을 끈 동안 재생",bgText()),...(canPip()?[]:[btn("pipno","작은 창(PiP)","iPhone이 홈 화면 앱에서는 막아 두어 쓸 수 없습니다. 허용되면 버튼이 저절로 나옵니다")]),btn("hist","버전 "+VER,HIST[0].d+" · 업데이트 기록 보기"),btn("upd","업데이트 확인"),btn("reset","모든 설정을 처음 값으로","영상은 지워지지 않습니다","d")]]};
+const bgText=()=>{const b=kv.get("bgtest",null);if(!S.bg)return"꺼짐: 재생 설정에서 켤 수 있습니다";if(!b)return"아직 기록 없음. 영상을 틀고 화면을 10초 넘게 껐다 켜 보세요";return`${b.ok?"정상":"끊김"} · ${new Date(b.when).toLocaleString("ko-KR",{month:"numeric",day:"numeric",hour:"numeric",minute:"2-digit"})}에 ${fmt(b.s)} 동안 ${b.ok?"계속 재생됨":fmt(b.got)+"만 재생됨"}`};
 let eqOpen=false;const eqName=()=>Object.keys(EQP).find(k=>EQP[k].join()===S.eq.join())||"직접";
 const row=r=>{const v=r.k==="eqp"?(eqOpen?"직접":eqName()):val(r.k),s=r.s?`<small>${esc(r.s)}</small>`:"";
  if(r.y==="sw")return`<button class="row" data-sw="${r.k}" role="switch" aria-checked="${!!v}"><span>${r.t}${s}</span><div class="sw ${v?"on":""}"></div></button>`;
