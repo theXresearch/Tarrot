@@ -1,6 +1,6 @@
 // X Player: 앱 화면만 저장해 인터넷 없이 열리게 한다. 영상은 IndexedDB에 있고 여기서 다루지 않는다.
 // 배포할 때 V와 index.html의 app.js?v= 를 같은 값으로 올린다.
-const V=1,C="xplayer-v"+V,FILES=["./","app.js?v="+V,"manifest.json","icon-180.png","icon-192.png","icon-512.png"];
+const V=2,C="xplayer-v"+V,FILES=["./","app.js?v="+V,"manifest.json","icon-180.png","icon-192.png","icon-512.png"];
 self.addEventListener("install",e=>e.waitUntil(caches.open(C).then(c=>c.addAll(FILES.map(f=>new Request(f,{cache:"reload"})))).then(()=>self.skipWaiting())));
 self.addEventListener("activate",e=>e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k.startsWith("xplayer-")&&k!==C).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
 self.addEventListener("fetch",e=>{const u=new URL(e.request.url);if(e.request.method!=="GET"||u.origin!==location.origin)return;

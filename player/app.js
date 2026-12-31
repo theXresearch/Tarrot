@@ -1,7 +1,7 @@
 "use strict";
 /* X Player: 폰에 받아 둔 영상을 보는 앱. 영상은 이 폰 안(IndexedDB)에만 저장하고 어디로도 보내지 않는다.
    저장·잠금 화면 소리·화면 돌리기는 Muxic(../music)에서 검증한 방식과 같다. */
-const VER="1.0",$=s=>document.querySelector(s),nap=ms=>new Promise(r=>setTimeout(r,ms)),esc=s=>String(s).replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
+const VER="1.1",$=s=>document.querySelector(s),nap=ms=>new Promise(r=>setTimeout(r,ms)),esc=s=>String(s).replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
 const kv={get(k,d){try{const v=localStorage.getItem("xp."+k);return v===null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem("xp."+k,JSON.stringify(v))}catch(e){}}};
 const svg=d=>`<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`,I={add:svg('<path d="M12 5v14M5 12h14"/>'),set:svg('<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>'),more:svg('<circle cx="12" cy="5" r="1.2" fill="currentColor"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/><circle cx="12" cy="19" r="1.2" fill="currentColor"/>'),
  film:svg('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9l5 3-5 3z"/>'),play:svg('<path d="M7 4.5v15l12-7.500z"/>'),pause:svg('<path d="M8 5v14M16 5v14" stroke-width="4"/>'),down:svg('<path d="M5 9l7 7 7-7"/>'),fit:svg('<path d="M4 9V5h4M20 9V5h-4M4 15v4h4M20 15v4h-4"/>'),turn:svg('<path d="M4 12a8 8 0 1 0 3-6.200M4 4v4.500h4.500"/>'),pip:svg('<rect x="3" y="5" width="18" height="14" rx="2"/><rect x="12" y="11" width="7" height="6" rx="1" fill="currentColor"/>'),next:svg('<path d="M6 5v14l10-7zM19 5v14"/>'),ok:svg('<path d="M5 12l5 5 9-10"/>')};
@@ -84,8 +84,16 @@ const Play={v:null,url:null,m:vd,want:false,rate:kv.get("rate",1),drag:false,ct:
  close(){this.keep();if(pip()&&vd.webkitSetPresentationMode)vd.webkitSetPresentationMode("inline");else if(document.pictureInPictureElement)document.exitPictureInPicture().catch(()=>{});this.load++;this.stop();for(const e of[au,vd])e.load();P.hidden=true;turn(false);document.body.style.overflow="";if("mediaSession"in navigator){navigator.mediaSession.metadata=null;navigator.mediaSession.playbackState="none"}const y=scrollY;render();scrollTo(0,y);thumbs()},
  nextOf(){const l=listed().filter(v=>!v.bad),i=l.findIndex(v=>v===this.v);return l[i+1]},
  ended(){const v=this.v;if(!v)return;v.done=true;v.pos=0;save(v);const n=S.next&&this.nextOf();if(n)this.open(n.id);else{this.want=false;this.ctl();this.paint()}},
- /* 소리(시계)와 화면 맞추기 */
- sync(){const m=this.m;if(!this.v||m!==au||document.hidden&&!pip())return;if(vd.readyState<1)return;const d=vd.currentTime-au.currentTime;if(Math.abs(d)>.3){if(!vd.seeking)vd.currentTime=au.currentTime+(au.paused?0:.06)}vd.playbackRate=this.rate*(Math.abs(d)<.03||Math.abs(d)>.3?1:1-Math.max(-.08,Math.min(.08,d*.6)));if(!au.paused&&vd.paused&&!vd.ended)vd.play().catch(()=>{});if(au.paused&&!vd.paused)vd.pause()},
+ // 화면 쪽은 절대 소리를 내면 안 된다. WebKit은 영상을 새로 열 때 음소거를 풀어 버리는 일이 있어 계속 확인한다 (Muxic의 hush와 같음)
+ hush(){if(this.m!==au||!this.v)return;if(!vd.muted)vd.muted=true;const a=vd.audioTracks;if(a)for(let i=0;i<a.length;i++)if(a[i].enabled)a[i].enabled=false},off:0,fix:0,jump:0,lead:.06,
+ /* 소리(시계)와 화면 맞추기: 조금 어긋나면 화면 속도로 따라잡고, 2초 넘게 못 따라잡으면 바로 맞춘다 */
+ sync(){const m=this.m;this.hush();if(!this.v||m!==au||document.hidden&&!pip())return;if(vd.readyState<1)return;const d=vd.currentTime-au.currentTime;const x=Math.abs(d);
+  // 바로 맞추기: 옮기는 데 걸리는 시간(lead)은 기기마다 달라, 맞춘 뒤 남은 차이로 배워 둔다
+  if(au.paused){if(x>.05&&!vd.seeking)vd.currentTime=au.currentTime;this.fix=0}
+  else if(!vd.seeking&&!vd.paused){if(this.jump&&Date.now()-this.jump>900){this.jump=0;if(x<.6)this.lead=Math.max(0,Math.min(.6,this.lead-d))}
+   this.off=x>.08?this.off+1:0;if(!this.jump&&(x>.3||this.off>8)){this.off=0;this.fix=0;this.jump=Date.now();vd.currentTime=au.currentTime+this.lead*this.rate}
+   else if(!this.jump)this.fix=x<.02||this.fix*d>0?0:this.fix||(x>.045?(d>0?-.05:.05):0)}
+  const r=this.rate*(1+(this.fix||0));if(Math.abs(vd.playbackRate-r)>.001)vd.playbackRate=r;if(!au.paused&&vd.paused&&!vd.ended)vd.play().catch(()=>{});if(au.paused&&!vd.paused)vd.pause()},
  paint(){const m=this.m,d=isFinite(m.duration)?m.duration:this.v&&this.v.dur||0,t=this.drag?+$("#sk").value/1000*d:m.currentTime||0,b=C.querySelector("[data-c=p]"),k=m.paused?"play":"pause";if(b.dataset.i!==k){b.dataset.i=k;b.innerHTML=I[k]}$("#t1").textContent=fmt(t);$("#t2").textContent="−"+fmt(d-t);if(!this.drag)$("#sk").value=d?t/d*1000:0;$("#sk").style.setProperty("--p",(d?t/d*100:0)+"%");$("#sp").textContent=this.rate+"x"},
  ctl(on=true){C.classList.toggle("on",on);clearTimeout(this.ct);if(on)this.ct=setTimeout(()=>{if(this.want&&!this.drag&&$("#sh").hidden)C.classList.remove("on")},3500)},
  session(){if(!("mediaSession"in navigator))return;const s=navigator.mediaSession,a=art.get(this.v.id),h=(n,f)=>{try{s.setActionHandler(n,f)}catch(e){}};try{s.metadata=new MediaMetadata({title:this.v.name,artist:"X Player",artwork:a?[{src:a,sizes:"480x270",type:"image/jpeg"}]:[]})}catch(e){}h("play",()=>this.play());h("pause",()=>this.pause());h("seekbackward",()=>this.seek(this.m.currentTime-10));h("seekforward",()=>this.seek(this.m.currentTime+10));h("seekto",e=>this.seek(e.seekTime))}};
@@ -95,7 +103,7 @@ for(const m of[au,vd]){const mine=f=>e=>{if(Play.m===m&&Play.v)f(e)};
  m.addEventListener("timeupdate",mine(()=>{if(m.currentTime>0&&Math.abs(m.currentTime-Play.at)<30)Play.at=0;Play.paint();if(Date.now()-Play.saved>5000)Play.keep();const s=navigator.mediaSession;if(s&&s.setPositionState&&isFinite(m.duration)&&m.duration)try{s.setPositionState({duration:m.duration,position:Math.min(m.currentTime,m.duration),playbackRate:Play.rate})}catch(e){}}));
  m.addEventListener("play",mine(()=>{Play.want=true;Play.ctl();Play.sync();Play.paint()}));m.addEventListener("pause",mine(()=>{if(!m.ended){Play.want=false;Play.keep();Play.ctl();if(m===au)vd.pause()}Play.paint()}));m.addEventListener("ended",mine(()=>Play.ended()));
  m.addEventListener("error",()=>{if(!Play.v||!m.src||!m.error)return;if(m===au&&Play.m===au){Play.at=Play.at||au.currentTime||0;Play.use(vd);return Play.play()}if(m===vd){const v=Play.v;if(Play.m===vd){v.bad=true;save(v);Play.close()}toast("iPhone이 재생하지 못하는 영상입니다. ⋮ → 다른 앱으로 보내기를 써 보세요")}})}
-vd.addEventListener("webkitpresentationmodechanged",()=>Play.sync());
+vd.addEventListener("webkitpresentationmodechanged",()=>Play.sync());for(const n of["volumechange","loadedmetadata","playing"])vd.addEventListener(n,()=>Play.hush());
 setInterval(()=>Play.sync(),250);
 document.addEventListener("visibilitychange",()=>{if(document.hidden)Play.keep();else{Play.sync();thumbs()}});addEventListener("pagehide",()=>Play.keep());
 

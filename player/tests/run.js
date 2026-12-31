@@ -16,7 +16,7 @@ let bad = 0; const ok = (n, c, x = '') => { if (!c) bad++; console.log((c ? '✓
   await wait(() => art.size === 3 && !thumbing, 60000); ok('목록 그림·길이', await p.evaluate(() => [...V.values()].map(v => v.dur).sort((a, b) => a - b).every((d, i) => Math.abs(d - [0, 5, 20, 60][i]) < 1.5)), await p.evaluate(() => art.size + '장 ' + [...V.values()].map(v => v.name + '=' + v.dur + (v.tries || '')).join(', '))); await shot('2list');
   await p.setInputFiles('#ff', [F('조각 영상.mp4')]); await p.waitForTimeout(800); ok('같은 영상은 다시 안 넣음', await p.evaluate(() => V.size) === 4, (await st()).toast);
   const tap = async n => p.locator('.it', { hasText: n }).locator('.go').tap();
-  await tap('가을 섬'); await wait(() => Play.m.currentTime > 1.5); let s = await st(); ok('재생됨 (소리 따로 맡음)', s.t > 1 && s.dual && s.muted && s.w === 1280, JSON.stringify(s)); await p.waitForTimeout(3000);
+  await tap('가을 섬'); await wait(() => Play.m.currentTime > 1.5); let s = await st(); ok('재생됨 (소리 따로 맡음)', s.t > 1 && s.dual && s.muted && s.w === 1280, JSON.stringify(s)); await p.waitForTimeout(6000);
   const ds = []; for (let i = 0; i < 12; i++) { await p.waitForTimeout(150); s = await st(); ds.push(Math.abs(s.a - s.v)); } ok('소리·화면 차이', Math.max(...ds.slice(4)) < .12, Math.max(...ds).toFixed(3) + '초');
   const ctl = async () => { if (!await p.evaluate(() => C.classList.contains('on'))) { await p.touchscreen.tap(200, 180); await p.waitForTimeout(500); } };
   await ctl(); await shot('3play'); let a = await st(); await p.locator('[data-c=f]').tap(); await p.waitForTimeout(500); let b = await st(); ok('+10초', b.t - a.t > 9.5 && b.t - a.t < 13, (b.t - a.t).toFixed(1));
