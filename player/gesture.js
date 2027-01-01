@@ -1,0 +1,21 @@
+"use strict";
+/* 손짓: 왼쪽 위아래 = 대비(또는 밝기), 좌우 = 위치, 두 번 톡 = 건너뛰기, 길게 = 빨리, 가운데 아래로 = 닫기 */
+const GN={con:"대비",bri:"밝기"},GR={con:[50,200],bri:[30,200]};
+/* 두 손가락 확대: 손가락 사이의 그 지점이 제자리에 있도록 키운다. 확대된 동안 한 손가락은 화면을 옮긴다 */
+const Zoom={z:1,x:0,y:0,p:new Map(),s:null,reset(){this.z=1;this.x=this.y=0;this.draw()},draw(){const r=$("#pb"),w=r.clientWidth,h=r.clientHeight,k=this.z-1;this.x=clamp(-w*k/2,this.x,w*k/2);this.y=clamp(-h*k/2,this.y,h*k/2);vd.style.transform=this.z===1?"":`translate(${this.x/w*100}%,${this.y/h*100}%) scale(${this.z})`},
+ mid(){const[a,b]=[...this.p.values()];return{x:(a.x+b.x)/2-a.w/2,y:(a.y+b.y)/2-a.h/2,d:Math.max(20,Math.hypot(a.x-b.x,a.y-b.y))}},
+ start(){const m=this.mid();this.s={...m,z:this.z,tx:this.x,ty:this.y}},
+ move(){const m=this.mid(),s=this.s;this.at=Date.now();let z=clamp(1,s.z*m.d/s.d,6);if(z<1.05)z=1;this.z=z;this.x=m.x-(s.x-s.tx)*z/s.z;this.y=m.y-(s.y-s.ty)*z/s.z;this.draw();hint(z===1?"원래 크기":`확대 ${Math.round(z*100)}%`,700)},
+ pan(dx,dy){this.x+=dx;this.y+=dy;this.draw()}};for(const n of["gesturestart","gesturechange"])P.addEventListener(n,e=>e.preventDefault());
+let g=null,tapT=null,tapX=0;const loc=e=>{const r=P.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;return P.classList.contains("turn")?{x:y,y:r.width-x,w:r.height,h:r.width}:{x,y,w:r.width,h:r.height}};
+P.addEventListener("pointerdown",e=>{if(e.target.closest("input,#sh"))return;const p=loc(e);if(e.isPrimary)Zoom.p.clear();if(S.gZoom&&!Play.locked&&Zoom.p.size<2){Zoom.p.set(e.pointerId,p);if(Zoom.p.size===2){Zoom.start();Zoom.at=Date.now()}}if(!g&&e.target.closest("button"))return;if(g){clearTimeout(g.t);if(g.mode==="fast")Play.setRate(g.r);if(g.mode==="seek"){Play.pre=null}g.mode="none";g.multi=true;return}g={...p,id:e.pointerId,mode:"",t:setTimeout(()=>{if(g&&!g.mode&&Play.want&&S.gHold&&!Play.locked){g.mode="fast";g.r=Play.rate;const r=Math.max(S.fast,Play.rate);Play.m.playbackRate=r;Play.rate=r;hint(r+"배속",0)}},500)};try{P.setPointerCapture(e.pointerId)}catch(x){}});
+P.addEventListener("pointermove",e=>{if(Zoom.p.has(e.pointerId)){Zoom.p.set(e.pointerId,loc(e));if(Zoom.p.size===2)return Zoom.move()}if(!g||e.pointerId!==g.id||g.multi||g.mode==="fast")return;const p=loc(e),dx=p.x-g.x,dy=p.y-g.y;
+ if(!g.mode){if(Math.hypot(dx,dy)<14)return;clearTimeout(g.t);const z=g.x/g.w,side=z<.36?S.gL:"";g.mode=Play.locked||g.y<24?"none":Zoom.z>1?"pan":Math.abs(dx)>Math.abs(dy)?(S.gH&&Play.dur()?"seek":"none"):side&&side!=="off"?side:"down";g.x0=p.x;g.y0=p.y;if(GN[g.mode])g.v=S[g.mode];if(g.mode==="seek")g.v=Play.m.currentTime}
+ if(GN[g.mode]){const[a,b]=GR[g.mode];let v=Math.round(clamp(a,g.v-(p.y-g.y0)/(g.h*.75)*(b-a),b));if(Math.abs(v-100)<3)v=100;if(v!==S[g.mode])put(g.mode,v);hint(`${GN[g.mode]} ${v}%`,0,(v-a)/(b-a))}
+ else if(g.mode==="pan"){Zoom.pan(p.x-g.x0,p.y-g.y0);g.x0=p.x;g.y0=p.y}
+ else if(g.mode==="seek"){const d=Play.dur(),t=clamp(0,g.v+(p.x-g.x0)/g.w*Math.min(d,Math.max(90,d*.15)),d);Play.pre=t;Play.paint(t);const s=Math.round(t-g.v);hint(`${s<0?"−":"+"}${fmt(Math.abs(s))}  (${fmt(t)})`,0)}});
+const up=e=>{Zoom.p.delete(e.pointerId);if(!g||e.pointerId!==g.id)return;const o=g;g=null;clearTimeout(o.t);const p=loc(e),off=e.type==="pointercancel";
+ if(o.mode==="fast"){Play.rate=o.r;Play.setRate(o.r);$("#hint").hidden=true;return}if(o.mode==="seek"){const t=Play.pre;Play.pre=null;if(!off&&!o.multi)Play.seek(t);return hint($("#hint").textContent,300)}if(GN[o.mode]){hT=setTimeout(()=>$("#hint").hidden=true,600);return}
+ if(off||o.multi||o.mode==="none"||o.mode==="pan")return;if(o.mode==="down"){if(S.gDown&&p.y-o.y>90)Play.close();return}
+ if(Play.locked)return Play.ctl();const X=p.x/p.w;if(S.gDbl&&tapT&&Math.abs(X-tapX)<.25&&(X<.4||X>.6)){clearTimeout(tapT);tapT=null;const s=X<.5?-S.skip:S.skip;Play.seek(Play.m.currentTime+s);hint(`${s>0?"+":"−"}${S.skip}초`);return}if(tapT)clearTimeout(tapT);tapX=X;tapT=setTimeout(()=>{tapT=null;Play.ctl(!C.classList.contains("on"))},S.gDbl?260:0)};P.addEventListener("pointerup",up);P.addEventListener("pointercancel",up);
+addEventListener("keydown",e=>{if(P.hidden||!$("#sh").hidden)return;const k=e.key;if(k===" "){e.preventDefault();Play.toggle()}if(k==="ArrowLeft")Play.seek(Play.m.currentTime-S.skip);if(k==="ArrowRight")Play.seek(Play.m.currentTime+S.skip);if(k==="Escape")Play.close()});

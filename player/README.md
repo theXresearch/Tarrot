@@ -7,7 +7,9 @@
 | core.js | 설정 기본값(DEF), 저장소, 공용 도구 |
 | sub.js | 자막 SRT·VTT·SMI·ASS |
 | convert.js | MKV·TS → MP4 바꿔 담기 (vendor/mediabunny, MPL-2.0) |
-| play.js | 재생, 화면이 꺼질 때 소리 넘기기, 손짓, 확대 |
+| engine.js | 재생 엔진: 두 재생기, 화면이 꺼질 때 소리 넘기기, 끊김 감시와 복구, 재생 기록. iPhone 규칙은 파일 맨 위에 |
+| play.js | 보기 화면: 이어 보기, 다음 영상, 버튼, 잠금 화면, 비율, 돌리기 |
+| gesture.js | 손짓, 두 손가락 확대 |
 | setting.js | 설정 화면과 보기 중 메뉴 (GROUPS 표), 암호 |
 | lib.js | 목록, 폴더, 넣기, 시작 |
 
